@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT/OT Traffic Simulator: guides</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<h1>IoT/OT Traffic Simulator: guides</h1>
+<p>A fleet of tiny virtual machines that behave like IoT and OT devices, for Zero Trust and micro-segmentation demos on Proxmox VE. Nothing in it is harmful.</p>
+<p>These are the guides of the latest release. <a href="https://github.com/mdisher/IoT-OT-SIM-releases/releases/latest">Download the latest release</a>. More about the product: <a href="https://dishersolutions.com">dishersolutions.com</a>.</p>
+<div class="scroll"><table>
+<thead><tr><th>Guide</th><th>What it is</th><th></th></tr></thead>
+<tbody>
+<tr><td><a href="GETTING-STARTED.html">Getting started</a></td><td>From a running Proxmox host to a contained fleet, step by step. Start here.</td><td><a href="GETTING-STARTED.pdf">PDF</a></td></tr>
+<tr><td><a href="DEPLOY-WEB.html">Deploying through the web interface</a></td><td>A recorded run using only the Proxmox web interface.</td><td><a href="DEPLOY-WEB.pdf">PDF</a></td></tr>
+<tr><td><a href="DEPLOY-TERMINAL.html">Deploying from a terminal</a></td><td>The same over SSH, with every command and its output.</td><td><a href="DEPLOY-TERMINAL.pdf">PDF</a></td></tr>
+<tr><td><a href="DEPLOY.html">Deployment reference</a></td><td>Every setting and why; VLANs; certificate authorities.</td><td><a href="DEPLOY.pdf">PDF</a></td></tr>
+<tr><td><a href="DEMO.html">Demo script</a></td><td>What to click and what to say.</td><td><a href="DEMO.pdf">PDF</a></td></tr>
+<tr><td><a href="TRAFFIC-MATRIX.html">Traffic matrix</a></td><td>Who talks to whom, on which port, in which direction. For writing policy.</td><td><a href="TRAFFIC-MATRIX.pdf">PDF</a></td></tr>
+<tr><td><a href="INTEROP-GUIDE.html">Protocols and interfaces</a></td><td>Every protocol, port and interface in detail.</td><td><a href="INTEROP-GUIDE.pdf">PDF</a></td></tr>
+<tr><td><a href="MIMICRY-GUIDE.html">Device identity</a></td><td>What a device presents to discovery and classification tools.</td><td><a href="MIMICRY-GUIDE.pdf">PDF</a></td></tr>
+<tr><td><a href="OTHER-HYPERVISORS.html">On another hypervisor</a></td><td>What is yours to do where Proxmox VE is not the host.</td><td><a href="OTHER-HYPERVISORS.pdf">PDF</a></td></tr>
+</tbody>
+</table></div>
+<p>Free to use, as is, without warranty. Not open source. Independent work by Disher Solutions; not a product of Zscaler, Inc., and not endorsed or supported by Zscaler.</p>
+</main>
+</body>
+</html>

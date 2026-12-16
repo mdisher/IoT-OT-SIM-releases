@@ -1,0 +1,59 @@
+# IoT/OT Traffic Simulator
+
+A fleet of tiny virtual machines that behave like IoT and OT devices, for Zero Trust
+and micro-segmentation demos on Proxmox VE. Flag one device, watch the flag spread
+from device to device, and let your policy stop it. Nothing in it is harmful: it
+contains no malicious code and exploits nothing.
+
+**[Download the latest release](https://github.com/mdisher/IoT-OT-SIM-releases/releases/latest)**
+ · **More about the product: <https://dishersolutions.com>**
+
+![The Orchestrator's live map: five zones of devices on their own VLANs](images/live-map.png)
+
+## What it is
+
+- **34 device types** in three groups: OT and building, healthcare, automotive. Each
+  has its own name pattern, network card maker, greetings and protocol set.
+- **17 protocols on their real ports,** among them Modbus TCP, EtherNet/IP, MQTT,
+  SNMP, DICOM, HL7, Open Protocol and MTConnect.
+- **Three ready-made fleets:** 11 zones and 48 devices in all, each deployed to
+  Proxmox VE in about five minutes.
+- **The Orchestrator:** one sign-in for a live map, a table of every device, every
+  setting, and one merged log.
+- **Tagging that crosses VLANs,** so a segmentation gateway such as a Zscaler Zero
+  Trust Branch sees the traffic between zones and can block it.
+- **Small:** 256 MB of memory a device. A 16 GB host holds a whole fleet.
+
+## In a release
+
+| File | What |
+|---|---|
+| `iotsim-<version>.iso` | Install ISO; installs unattended. The usual choice. |
+| `iotsim-<version>.qcow2` | Disk image, to import as a Proxmox template. |
+| `iotsim-<version>-docs.zip` | The guides below as pages and PDFs. |
+| `SHA256SUMS` | Checksums: `sha256sum -c SHA256SUMS` |
+
+Only the latest release is offered. All devices of a fleet must run the same release.
+
+## Guides
+
+The guides of the latest release, as web pages: **<https://mdisher.github.io/IoT-OT-SIM-releases/>**
+
+| Guide | What it is | |
+|---|---|---|
+| [Getting started](https://mdisher.github.io/IoT-OT-SIM-releases/GETTING-STARTED.html) | From a running Proxmox host to a contained fleet, step by step. Start here. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/GETTING-STARTED.pdf) |
+| [Deploying through the web interface](https://mdisher.github.io/IoT-OT-SIM-releases/DEPLOY-WEB.html) | A recorded run using only the Proxmox web interface. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/DEPLOY-WEB.pdf) |
+| [Deploying from a terminal](https://mdisher.github.io/IoT-OT-SIM-releases/DEPLOY-TERMINAL.html) | The same over SSH, with every command and its output. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/DEPLOY-TERMINAL.pdf) |
+| [Deployment reference](https://mdisher.github.io/IoT-OT-SIM-releases/DEPLOY.html) | Every setting and why; VLANs; certificate authorities. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/DEPLOY.pdf) |
+| [Demo script](https://mdisher.github.io/IoT-OT-SIM-releases/DEMO.html) | What to click and what to say. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/DEMO.pdf) |
+| [Traffic matrix](https://mdisher.github.io/IoT-OT-SIM-releases/TRAFFIC-MATRIX.html) | Who talks to whom, on which port, in which direction. For writing policy. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/TRAFFIC-MATRIX.pdf) |
+| [Protocols and interfaces](https://mdisher.github.io/IoT-OT-SIM-releases/INTEROP-GUIDE.html) | Every protocol, port and interface in detail. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/INTEROP-GUIDE.pdf) |
+| [Device identity](https://mdisher.github.io/IoT-OT-SIM-releases/MIMICRY-GUIDE.html) | What a device presents to discovery and classification tools. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/MIMICRY-GUIDE.pdf) |
+| [On another hypervisor](https://mdisher.github.io/IoT-OT-SIM-releases/OTHER-HYPERVISORS.html) | What is yours to do where Proxmox VE is not the host. | [PDF](https://mdisher.github.io/IoT-OT-SIM-releases/OTHER-HYPERVISORS.pdf) |
+
+## Terms
+
+Free to use, as is, without warranty. Not open source: this repository holds
+releases and guides only, and the source code is not published. Independent work by
+Disher Solutions; not a product of Zscaler, Inc., and not endorsed or supported by
+Zscaler.

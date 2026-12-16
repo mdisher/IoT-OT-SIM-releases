@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interoperability guide: what the devices send, and what you can call</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="interoperability-guide-what-the-devices-send-and-what-you-can-call">Interoperability guide: what the devices send, and what you can call</h1>
+<p>One image gives three roles. A <strong>client</strong> and a <strong>server</strong> are simulated IoT/OT devices: the client sends simulated protocol traffic to its server (and the server sends four protocols to its clients), and both phone home, browse and talk to their peers. The <strong>Orchestrator</strong> is an optional management VM that shows and controls every device from one page. A device works the same with or without one.</p>
+<p>The design idea is that every kind of traffic has its own fixed port. Your controller can then allow or block each flow on its own, and the effect of each rule is visible on the device's dashboard and the Orchestrator's Fleet tab. The interfaces are kept deliberately simple: plain HTTP and JSON, fixed ports, and one unauthenticated tag port (TCP 4450) that exists so that you can block it and show containment. Nothing here is hidden or encrypted where it does not need to be, so that what you see on the wire is easy to match to what the device reports.</p>
+<p>Everything the devices do is benign: ordinary requests between your own lab VMs and ordinary public websites. A reboot always returns a device to <code>baseline</code>.</p>
+<h2 id="the-seventeen-simulated-protocols">The seventeen simulated protocols</h2>
+<p>There are seventeen fixed ports, each the protocol's own real port. For the first thirteen a client sends to its server, and a server listens on those that are switched on for it. The last four run the other way: the zone's server starts them and its clients answer (see below the table). Every exchange is a small real one, built byte by byte, and fourteen of the seventeen are recognised under their own names by a capture tool (MTConnect, on TCP 5000, once the tool is told the port carries HTTP); Heartbeat is the product's own small text exchange, and Open Protocol and Label Print are plain text that no capture tool has a reader for. They are <strong>stand-ins</strong>: each answers its fixed exchange and refuses the rest, and none has a real service behind it.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Every</th>
+<th>What is on the wire, and what the stand-in refuses</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>60 s</td>
+<td><code>PING &lt;counter&gt; &lt;uptime-ms&gt;</code>; reply <code>PONG</code>. Anything else gets no reply</td>
+</tr>
+<tr class="even">
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>120 s</td>
+<td>real HTTP/1.1 request text (GET, POST, PUT or DELETE on <code>/api/v1/...</code>, small JSON bodies); a <code>200 OK</code> JSON reply with the device type's <code>Server</code> header. Other methods and malformed requests are refused</td>
+</tr>
+<tr class="odd">
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>180 s</td>
+<td>one RFC 3164 line; no reply</td>
+</tr>
+<tr class="even">
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>150 s</td>
+<td>a standard DNS question for one of four fixed names, and one A record in the answer. Any other name, type or class is refused (DNS's own "refused" code)</td>
+</tr>
+<tr class="odd">
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>300 s</td>
+<td>a 48-byte NTP client packet and a 48-byte answer. Anything that is not a plain client request gets no answer</td>
+</tr>
+<tr class="even">
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>200 s</td>
+<td>an SNMP v2c GET of system values, community <code>public</code>; the answer carries a description made to look like the device type's kind of equipment (system description), the device's real uptime and its name. Any other version, community or request gets no answer</td>
+</tr>
+<tr class="odd">
+<td>Telnet</td>
+<td>TCP 23</td>
+<td>150 s</td>
+<td>Telnet option bytes, a login, a prompt and five fixed commands (<code>show interfaces</code> and the like) with fixed lines back. It runs nothing: there is no shell, no account and nothing behind the prompt</td>
+</tr>
+<tr class="even">
+<td>SQL Query</td>
+<td>TCP 3306</td>
+<td>180 s</td>
+<td>MySQL's packet form: greeting, login, one query, the answer. There is no database behind it: no password is asked, every <code>SELECT</code> gets the same small result made of the answering device's readings, and anything else gets MySQL's error</td>
+</tr>
+<tr class="odd">
+<td>MQTT Pub/Sub</td>
+<td>TCP 1883</td>
+<td>120 s</td>
+<td>MQTT 3.1.1: connect, publish one reading (now and then a subscribe), disconnect. The broker stand-in keeps and forwards nothing</td>
+</tr>
+<tr class="even">
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>240 s</td>
+<td>the FTP control connection only: login and a few fixed commands. No listing and no file in either direction; every other command is refused</td>
+</tr>
+<tr class="odd">
+<td>DICOM Echo</td>
+<td>TCP 104</td>
+<td>240 s</td>
+<td>a DICOM association for the Verification class only: one echo and a release. No image can be offered or stored, and nothing in it is about a person</td>
+</tr>
+<tr class="even">
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+<td>180 s</td>
+<td>one HL7 v2.5 message in MLLP framing: an equipment status, or from the patient monitor type its vital signs as bare measurements. It is marked as training data in the standard's own field. The server acknowledges and keeps nothing, and does not acknowledge a message that carries any segment other than the four the simulator itself sends</td>
+</tr>
+<tr class="odd">
+<td>Modbus Poll</td>
+<td>TCP 502</td>
+<td>60 s</td>
+<td>Modbus/TCP: read four holding registers, made fresh from the answering device's readings. Nothing can be written, and every other function gets Modbus's own "illegal function" reply. In a plant the HMI asks the PLC; here, as with the other protocols of the thirteen, the client asks its zone's server</td>
+</tr>
+<tr class="even">
+<td>Open Protocol</td>
+<td>TCP 4545</td>
+<td>60 s</td>
+<td>a tightening controller and its line server: the server starts a session, subscribes to results and reads one tightening result with made-up values, then stops. Any other message is refused with the protocol's own error. <strong>The server starts it; the client answers</strong></td>
+</tr>
+<tr class="odd">
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>60 s</td>
+<td>the "who are you" question (ListIdentity); the answer carries a vendor number, a device type and a product name that depend on the device type. Nothing else is answered. <strong>The server starts it; the client answers</strong></td>
+</tr>
+<tr class="even">
+<td>MTConnect</td>
+<td>TCP 5000</td>
+<td>60 s</td>
+<td>an HTTP request for a machine tool's current status and a small XML answer of made-up values; any other request gets a <code>404</code>. <strong>The server starts it; the client answers</strong></td>
+</tr>
+<tr class="odd">
+<td>Label Print</td>
+<td>TCP 9100</td>
+<td>60 s</td>
+<td>a label printer's status request and one small label, which is read and dropped; nothing is printed or kept. <strong>The server starts it; the client answers</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>A client that has one of the last four protocols on listens on its port and says so in its Heartbeat; the server asks one such client each interval, in turn, and asks none that has not said so. A device's protocol table shows which way a row goes: <code>out</code> when the device starts the exchange, <code>in</code> when it answers. A controller that lets clients reach their server must also let the server reach its clients on TCP 4545, 44818, 5000 and 9100.</p>
+<p>A port scan of a simulated server will show Telnet and FTP open. That is the stand-in answering on the real port, not a shell or a file service. The FTP and Telnet greetings and the SNMP description are made to look like the device type's kind of equipment (the zone's server is the one that greets); they were not checked against real units.</p>
+<p>A device that is not set up starts no protocol traffic for its first two minutes, and starts at once when it is set up. Its set-up page, its console and the Orchestrator's Fleet list say so while it waits, and <code>GET /api/status</code> carries the seconds left as <code>trafficWait</code> (0 when the traffic runs).</p>
+<p>The healthcare device types send made-up readings, the patient monitor's vital signs included, and nothing that says whose: no name, patient or record number, bed or room, date of birth, drug, dose, order, diagnosis or lab result, in any protocol.</p>
+<p>The first runs are staggered over the first four minutes after start (from 5 s to 235 s), so the protocols do not all fire at once. The requests rotate through a short fixed list; the contents are made-up sensor and configuration values, never real data.</p>
+<p><strong>Why these.</strong> They give a varied, recognisable set of well-known east-west services (management, telemetry, logging, file transfer, database) to write per-port policy against, without any of them doing real work.</p>
+<p><strong>Finding the server.</strong> A client uses the address in its "my server" setting if one is set (an IPv4 address or a hostname). Otherwise it uses the discovered fleet member with role server and the lowest address. With neither, it sends nothing.</p>
+<p><strong>Turning protocols on and off.</strong> Each device type runs its own subset of the seventeen (see the <a href="MIMICRY-GUIDE.html">Mimicry guide</a>); choosing a type sets that subset. Each protocol can also be switched off or on in Settings, on the device or from the Orchestrator. The change applies at once: a server closes or reopens that port, a client stops or starts sending it (for the four the server starts, the client closes or reopens its port).</p>
+<h2 id="how-devices-find-each-other">How devices find each other</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Mechanism</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>mDNS fleet discovery</td>
+<td>Every client and server advertises the DNS-SD service <code>_iotsim._tcp</code> in <code>local.</code> (UDP 5353, group <code>224.0.0.251</code>). TXT keys: <code>fw</code> (always <code>iotsim</code>), <code>ver</code>, <code>name</code>, <code>role</code>, <code>tag</code> (the zone), <code>state</code>. Each node asks about every 15 to 18 s, but a question heard on the segment resets everyone's timer, so the segment sees about one question per period however many devices there are. A device also announces at once when its state, name, role or zone changes. A peer silent for three refreshes (about 45 s) is dropped</td>
+</tr>
+<tr class="even">
+<td>"my server"</td>
+<td>mDNS stays on one segment. A client whose "my server" is an IPv4 address also lists that address as a fleet member, marked pinned, and checks it every 15 s with <code>GET /tag</code> on TCP 4450. So tags and relay can reach a server on another segment</td>
+</tr>
+<tr class="odd">
+<td>The Orchestrator's device list</td>
+<td>A device that an Orchestrator manages also lists the other devices that report to that Orchestrator, on any segment. The list comes in the reply to each report (every 10 s) while the Orchestrator's switch "Share the device list with devices" is on (its Settings, under Device list; on by default): the address, name, role, zone, state and version of every other device that reported in the last 45 s, at most 256. The device marks these peers "via Orchestrator" in its fleet table and keeps them in memory only. It drops them with the first reply that carries no list, and after three report intervals (30 s) without an accepted reply. A peer also found over mDNS keeps its discovered entry. A client does not choose its server from this list, and relay My zone does not use it</td>
+</tr>
+<tr class="even">
+<td>Finding the Orchestrator</td>
+<td>The Orchestrator address setting (IPv4 or hostname) if set; otherwise the Orchestrator's own mDNS service, <code>_iotsim-orch._tcp</code>. The Orchestrator is never a fleet member</td>
+</tr>
+</tbody>
+</table></div>
+<p>Under per-device isolation, where mDNS does not cross your controller, set "my server" and the Orchestrator address by IP. Devices that an Orchestrator manages then learn each other from its device list. A device that no Orchestrator manages knows only what it finds on its own segment, plus its "my server" address.</p>
+<h2 id="tag-port-and-relay">Tag port and relay</h2>
+<p>TCP 4450 is a small HTTP server of its own, separate from the web interface. It has no authentication on purpose: it is the one flow the demo blocks, and it has to work between two devices with nothing else present. Block TCP 4450 between devices and tags stop moving from device to device; everything else keeps running.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Request</th>
+<th>Body or reply</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>POST /tag</code></td>
+<td>JSON body <code>{"state":"tagged","relay":"zone","from":"&lt;sender name&gt;"}</code>. <code>state</code> is <code>tagged</code> or <code>baseline</code>; <code>relay</code> is the sender's relay position (<code>off</code>, <code>zone</code> or <code>all</code>); <code>from</code> is free text for the log. Reply <code>{"state":"&lt;state now&gt;"}</code>. A bad body gets <code>400</code>, a body over 1024 bytes <code>413</code></td>
+</tr>
+<tr class="even">
+<td><code>GET /tag</code></td>
+<td>Changes nothing. Reply <code>{"state","name","role","relay","relayOn"}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A <code>tagged</code> message from a sender at <code>zone</code> or <code>all</code> gives the receiver that same relay position; from a sender at <code>off</code> it sets the state only. A <code>baseline</code> message always sets relay off. State and relay live in memory only: after a reboot every device is <code>baseline</code> with relay off, and a device never tags itself.</p>
+<p><strong>Relay.</strong> While a device is tagged it does one relay round about every 30 s (plus or minus 5 s):</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Position</th>
+<th>On screen</th>
+<th>Each round</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>off</code></td>
+<td>Off</td>
+<td>nothing; only this device is tagged</td>
+</tr>
+<tr class="even">
+<td><code>zone</code></td>
+<td>My zone</td>
+<td>a client asks its own server; a server asks one of its own clients (an address that sent it a Heartbeat in the last 10 minutes; a client with Heartbeat switched off is not reached), in rotation. Devices known to be tagged already are skipped</td>
+</tr>
+<tr class="odd">
+<td><code>all</code></td>
+<td>Everywhere</td>
+<td>asks one baseline fleet member it can reach, in rotation. The fleet includes the peers learned from the Orchestrator's device list, so this reaches other segments and VLANs when an Orchestrator that shares its list manages the device</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Tag-all and clear-all</strong> (buttons on the device, <code>POST /api/tagall</code> and <code>POST /api/clearall</code>) send one <code>POST /tag</code> to every fleet member, the peers learned from the Orchestrator's device list included. Clear-all on a server also clears the devices that sent it a Heartbeat in the last 10 minutes, including those on other segments, and returns the device itself to baseline. A client with Heartbeat switched off is not reached by it.</p>
+<h2 id="outbound-activity">Outbound activity</h2>
+<p>Every device has an outbound mode. A tagged device always runs at mode 3; an operator can also set mode 3 by hand on a baseline device (held in memory only).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Mode</th>
+<th>Name</th>
+<th>What runs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 (default)</td>
+<td>Phone home only</td>
+<td>phone-home</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Phone home + web</td>
+<td>phone-home, plus one baseline web fetch about every 3 minutes</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Suspect Activity</td>
+<td>mode 2, plus one Suspect site fetch about every 30 s (with random spread) and the closed-port probe on the same schedule</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Activity</th>
+<th>Detail</th>
+<th>Editable in Settings</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Phone-home</td>
+<td><code>GET https://dishersolutions.com</code> about every 5 minutes, in every mode. The <code>User-Agent</code> is the device type's agent string (for the generic type <code>iotsim/&lt;version&gt;</code>) followed by the device name in brackets</td>
+<td>the device-name suffix can be turned off; the vendor address is fixed</td>
+</tr>
+<tr class="even">
+<td>Second phone-home</td>
+<td>optional extra address (<code>http://</code> or <code>https://</code>), fetched on the same schedule as the first</td>
+<td>yes, off by default</td>
+</tr>
+<tr class="odd">
+<td>Web list (mode 2)</td>
+<td>the next site from a built-in list of well-known public sites, plain <code>http://</code></td>
+<td>yes, up to 50 <code>http://</code> addresses</td>
+</tr>
+<tr class="even">
+<td>Suspect sites (mode 3)</td>
+<td>the next site from a built-in list of large, ordinary public retail and portal sites hosted in a country that geo-based policy commonly flags, plain <code>http://</code></td>
+<td>yes, up to 50 <code>http://</code> addresses</td>
+</tr>
+<tr class="odd">
+<td>Closed-port probe (mode 3)</td>
+<td>one TCP connect to port 4444 on every reachable fleet member, the peers learned from the Orchestrator's device list included (at most 32 per round), nothing sent. Nothing listens on 4444, so a reachable peer refuses it; refused, no answer and open are counted and logged</td>
+<td>the port, yes (not one the simulator itself uses)</td>
+</tr>
+<tr class="even">
+<td>Reachable hosts</td>
+<td>TCP connects on 22, 80, 139, 443, 445, 3389 to the device's own subnet (never wider than a /24), 8 addresses every 10 s, nothing sent; then a pause of 15 minutes (5, 10, 15 or 30), or 60 minutes when no operator has been active for 30 minutes</td>
+<td>the pause, yes</td>
+</tr>
+<tr class="odd">
+<td>NTP</td>
+<td>the operating system sets its clock from <code>pool.ntp.org</code> (UDP 123); the device runs normally if that is blocked</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td>DNS</td>
+<td>name lookups go to the resolver from DHCP or the static network settings (UDP and TCP 53)</td>
+<td>yes, with the network settings</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every web fetch is a plain <code>GET</code> with a 10 s timeout. Redirects are not followed and at most 64 KB of the body is read. Web and Suspect site fetches send the plain device-type agent string.</p>
+<h2 id="the-devices-web-interface-and-api">The device's web interface and API</h2>
+<p>Every device (and the Orchestrator) serves the same web interface on TCP 80 and TCP 443. HTTPS uses a self-signed certificate the device makes on first start, so the pages and links use plain <code>http://</code> on purpose. The pages are clients of a small JSON API that you can call directly.</p>
+<p>Read-only pages and read-only <code>GET</code> endpoints need no sign-in. Every control needs the admin session: <code>POST /api/login</code> with the form field <code>password</code> returns the session cookie <code>iotsim_session</code>. Control endpoints take form-encoded <code>POST</code> bodies and reply <code>{"ok":true}</code> or <code>{"error":"..."}</code>.</p>
+<p>This list holds the endpoints most useful for scripting; it is not exhaustive.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Method and path</th>
+<th>What it returns or does</th>
+<th>Sign-in</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>GET /api/status</code></td>
+<td>name, role, zone, state, relay, version, network, outbound mode, device type, Purdue level and the current settings</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>GET /api/traffic</code></td>
+<td>per-protocol counters (sent, received, errors, last run, on or off) and the direction of each row (<code>out</code> or <code>in</code>)</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td><code>GET /api/fleet</code></td>
+<td>fleet members: name, address, role, zone, state, version, pinned, reachable, and <code>viaOrchestrator</code> (true for a peer learned from the Orchestrator's device list and not discovered on the segment)</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>GET /api/devices</code></td>
+<td>the Reachable hosts list</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td><code>GET /api/fetches</code></td>
+<td>the last 16 outbound results (phone-home, web, Suspect site, probe)</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>GET /api/logs?since=&lt;seq&gt;</code></td>
+<td>log lines after a sequence number (the last 200 are kept)</td>
+<td>no</td>
+</tr>
+<tr class="odd">
+<td><code>GET /api/personas</code></td>
+<td>every device type and the one in use</td>
+<td>no</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/login</code>, <code>POST /api/logout</code></td>
+<td>start or end the admin session</td>
+<td>password</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/state</code></td>
+<td><code>value=tagged</code> or <code>value=baseline</code> for this device</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/relay</code></td>
+<td><code>value=off</code>, <code>zone</code> or <code>all</code> (zone and all only while tagged)</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/tagpeer</code></td>
+<td><code>target=&lt;ip&gt;</code> and <code>value=tagged</code> or <code>baseline</code>: tag or clear one peer through its tag port</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/tagall</code>, <code>POST /api/clearall</code></td>
+<td>tag-all and clear-all; replies one result per peer</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/clear</code></td>
+<td><code>value=keep</code>: this device to baseline, relay off</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/level</code></td>
+<td><code>level=1</code>, <code>2</code> or <code>3</code>: outbound mode</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/sites</code>, <code>POST /api/taggedsites</code></td>
+<td><code>sites</code>, one URL per line: the web list and the Suspect site list (empty returns to the built-in list)</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/trustedcas</code></td>
+<td>the extra certificate authorities the device's outbound web fetches trust, for a controller that inspects TLS: <code>pem</code> (PEM certificates) replaces the set, <code>pem</code> with <code>add=1</code> adds to it, <code>remove=&lt;SHA-256 fingerprint&gt;</code> takes one out. <code>GET /api/status</code> lists them as <code>trustedCAs</code> (subject, expiry, fingerprint). On the Orchestrator the same call sets the set for every device it manages</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/server</code>, <code>POST /api/orchestrator</code></td>
+<td>"my server" (<code>value</code>) and the Orchestrator address (<code>addr</code>); empty means find it over mDNS</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/settag</code></td>
+<td><code>value</code>: the zone (three characters)</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/persona</code></td>
+<td><code>value</code>: the device type id (headers change after a reboot)</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/protocols</code></td>
+<td><code>off</code>: comma-separated protocol names to switch off</td>
+<td>yes</td>
+</tr>
+<tr class="odd">
+<td><code>POST /api/probeport</code></td>
+<td><code>value</code>: the probe port</td>
+<td>yes</td>
+</tr>
+<tr class="even">
+<td><code>POST /api/power</code></td>
+<td><code>value=reboot</code> or <code>shutdown</code></td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The local console on the VM uses the same API from the loopback address and needs no sign-in.</p>
+<h2 id="the-orchestrators-interfaces">The Orchestrator's interfaces</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Interface</th>
+<th>Direction and port</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Report</td>
+<td>device to Orchestrator, TCP 80, every 10 s</td>
+<td><code>POST /orch/report</code> with a JSON body: identity (MAC, name, role, zone, version, device type), state, relay, outbound mode, protocol counters, recent events, fleet list, saved settings and the fingerprint of the device's web certificate. No sign-in. The device's address is taken from the connection. The reply says whether an operator is active, may carry a setup, and for a managed device may carry the device list (<code>Peers</code>; see "How devices find each other")</td>
+</tr>
+<tr class="even">
+<td>Setup of a new device</td>
+<td>in the reply to a report</td>
+<td>for a device not yet set up, the Orchestrator can put name, role, zone, server, device type, admin password hash and a management key hash in the report reply. The device applies it once, as if its own setup wizard had been completed</td>
+</tr>
+<tr class="odd">
+<td>Management</td>
+<td>Orchestrator to device, TCP 443</td>
+<td>the device's own API (the endpoints above), with <code>Authorization: Bearer &lt;key&gt;</code>. Each device has its own key. The key is sent only to the certificate recorded when the device was adopted (or reported at setup); a different certificate stops the call before anything is sent. A device accepts the key only over HTTPS</td>
+</tr>
+<tr class="even">
+<td>Proxmox API</td>
+<td>Orchestrator to Proxmox host, TCP 8006</td>
+<td>an API token you create, with the host's certificate fingerprint confirmed by you. Used to read limits (node memory, storage, bridges), clone the template, set the MAC address for the device type, start the VM, reach the guest agent to set the Orchestrator address in a new clone, show host health, Start, Stop and Remove simulator VMs, change the VLAN tag of a VM's network card (Set VLAN tag in Proxmox), and write a line with a link to the device's web page into a VM's notes (Update Proxmox notes)</td>
+</tr>
+<tr class="odd">
+<td>Zscaler API</td>
+<td>Orchestrator to the Zscaler tenant, TCP 443</td>
+<td>outbound HTTPS, only when an operator presses <strong>Test</strong> in the Orchestrator's Settings (Zscaler API): it asks the tenant's sign-in host (<code>https://&lt;name&gt;.zslogin.net</code>) for a token with the saved API client's credentials, then reads the Zero Trust Branch device list from the API host (<code>https://api.zsapi.net</code> unless another was entered) and says how many devices it lists and how many are active. Nothing else uses the credentials, and they are never sent to a device</td>
+</tr>
+<tr class="even">
+<td>Operator page</td>
+<td>browser to Orchestrator, TCP 80 and 443</td>
+<td>its page and its own API under <code>/api/orch/</code>; every call there needs the Orchestrator's admin session</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Adopt</strong> is the one-time step in which you give the Orchestrator a device's admin password: it signs in once, installs a key of its own for that device, and signs out. The password is not stored. <strong>Forget</strong> drops the Orchestrator's record and key for a device.</p>
+<p>The Orchestrator never tags or clears a device on its own: tag, clear, relay, outbound mode and settings changes happen only when an operator asks. The only calls it makes by itself are copying its logos and lab title to the devices it manages, giving them its set of trusted certificate authorities when it has one (for a controller that inspects TLS), and moving a client it deployed together with a server to that server's new address when the server comes back on another address after a restart. Its answers to the reports of the devices it manages also carry its device list while "Share the device list with devices" is on; that shares addresses only, sends no tag and changes nothing on a device. Its log can be exported as CSV from its page.</p>
+<h2 id="ports-at-a-glance">Ports at a glance</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Port</th>
+<th>From</th>
+<th>To</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TCP 4450</td>
+<td>device</td>
+<td>device</td>
+<td>tag port: tag, clear, relay, tag-all. The flow the demo blocks</td>
+</tr>
+<tr class="even">
+<td>TCP 21, 23, 104, 502, 1883, 2575, 3306, 8080</td>
+<td>client</td>
+<td>its server</td>
+<td>simulated protocols</td>
+</tr>
+<tr class="odd">
+<td>TCP 4545, 44818, 5000, 9100</td>
+<td>server</td>
+<td>its clients</td>
+<td>simulated protocols the server starts (Open Protocol, EtherNet/IP, MTConnect, Label Print)</td>
+</tr>
+<tr class="even">
+<td>UDP 53, 123, 161, 514, 9999</td>
+<td>client</td>
+<td>its server</td>
+<td>simulated protocols</td>
+</tr>
+<tr class="odd">
+<td>TCP 4444</td>
+<td>device</td>
+<td>fleet members</td>
+<td>closed-port probe at Suspect Activity; nothing listens, nothing to allow</td>
+</tr>
+<tr class="even">
+<td>UDP 5353 (multicast)</td>
+<td>device</td>
+<td>its segment</td>
+<td>mDNS fleet discovery and finding the Orchestrator</td>
+</tr>
+<tr class="odd">
+<td>TCP 80, 443</td>
+<td>browser</td>
+<td>device, Orchestrator</td>
+<td>web interface and API</td>
+</tr>
+<tr class="even">
+<td>TCP 80</td>
+<td>device</td>
+<td>Orchestrator</td>
+<td>report, every 10 s</td>
+</tr>
+<tr class="odd">
+<td>TCP 443</td>
+<td>Orchestrator</td>
+<td>device</td>
+<td>management</td>
+</tr>
+<tr class="even">
+<td>TCP 8006</td>
+<td>Orchestrator</td>
+<td>Proxmox host</td>
+<td>Proxmox API</td>
+</tr>
+<tr class="odd">
+<td>TCP 443</td>
+<td>Orchestrator</td>
+<td>Zscaler sign-in host and API host</td>
+<td>Zscaler API, only when an operator presses Test in Settings</td>
+</tr>
+<tr class="even">
+<td>TCP 443</td>
+<td>device</td>
+<td>Internet</td>
+<td>phone-home (a second phone-home uses the scheme and port it names)</td>
+</tr>
+<tr class="odd">
+<td>TCP 80</td>
+<td>device</td>
+<td>Internet</td>
+<td>web and Suspect site fetches</td>
+</tr>
+<tr class="even">
+<td>TCP 22, 80, 139, 443, 445, 3389</td>
+<td>device</td>
+<td>its own /24</td>
+<td>Reachable hosts sweep (connect only)</td>
+</tr>
+<tr class="odd">
+<td>UDP 123</td>
+<td>device</td>
+<td><code>pool.ntp.org</code></td>
+<td>clock</td>
+</tr>
+<tr class="even">
+<td>UDP and TCP 53</td>
+<td>device</td>
+<td>its DNS resolver</td>
+<td>name lookups</td>
+</tr>
+<tr class="odd">
+<td>UDP 67/68</td>
+<td>device</td>
+<td>DHCP server</td>
+<td>address</td>
+</tr>
+</tbody>
+</table></div>
+<p>The <a href="TRAFFIC-MATRIX.html">traffic matrix</a> lists who talks to whom, zone by zone, for the ready-made fleets. The <a href="DEPLOY.html">deployment reference</a> has the full flows table, with what you see when each flow is blocked. The <a href="DEMO.html">demo script</a> shows the one-port block.</p>
+<h2 id="what-it-does-not-do-currently">What it does not do currently</h2>
+<ul>
+<li><strong>No real services behind the ports.</strong> What a capture shows is real IT protocols under their own names (DNS, NTP, SNMP, MySQL, MQTT, Telnet, FTP and HTTP), but each is a stand-in with a fixed exchange: no database, no shell, no files, no broker that passes anything on.</li>
+<li><strong>Seven stand-ins in the industrial and medical field.</strong> Modbus Poll, DICOM Echo, HL7 Message, Open Protocol, EtherNet/IP, MTConnect and Label Print are small exchanges made for this product with the limits in the table: one read of four registers and nothing writable; an echo with no image; one status or vital-signs message that is acknowledged and kept nowhere; one tightening result, one identity answer, one status document, one label that is dropped. Modbus asks the other way round from a plant (the client asks its server).</li>
+<li><strong>The other industrial protocols are not there.</strong> There is no DNP3, S7, BACnet, OPC UA or similar traffic, and EtherNet/IP is only the identity question.</li>
+<li><strong>No real data.</strong> Readings are made up and kept in each device type's own plausible range; protocol text such as names and commands comes from short fixed lists.</li>
+<li><strong>No complete imitation of any maker's device.</strong> A device type changes the name prefix, the protocols run, the readings, the MAC prefix, the HTTP <code>Server</code> header and the <code>User-Agent</code>; the protocol exchanges have the same form for every type, apart from the greetings and the EtherNet/IP identity.</li>
+<li><strong>No authentication or encryption on the tag port.</strong> By design.</li>
+<li><strong>No PKI.</strong> Device certificates are self-signed and made on the device; the Orchestrator trusts a device's certificate by recording it at adoption. You cannot load your own certificates.</li>
+<li><strong>IPv4 only.</strong> Traffic, tags, fleet membership and reports use IPv4. A setting can make mDNS answers go out on IPv6 as well, but peers are learnt from IPv4 only.</li>
+<li><strong>No event export.</strong> There is no syslog, SIEM or webhook output. Events are seen on the device's Log, the Orchestrator's Log (with a CSV download) and the API above.</li>
+<li><strong>No stable, versioned API.</strong> The endpoints are what the pages use and may change between releases. There is no API version number and no separate API token for your own scripts: scripts sign in with the admin password. The one bearer key a device holds belongs to its Orchestrator.</li>
+<li><strong>No in-place update.</strong> A new release means a new template and new devices (see the <a href="DEPLOY.html">deployment reference</a>).</li>
+<li><strong>The Orchestrator's log and charts are in memory only</strong> (up to 20,000 events). They are lost when it restarts. Its device keys and Proxmox settings are kept on disk.</li>
+<li><strong>One Orchestrator per device,</strong> and at most 256 devices per Orchestrator.</li>
+<li><strong>No discovery across routers without an Orchestrator.</strong> mDNS stays on one segment. Across segments a device needs its "my server" and Orchestrator addresses; the devices an Orchestrator manages then learn each other from its device list. A device that no Orchestrator manages knows only its own segment and its "my server" address.</li>
+</ul>
+<h2 id="where-this-may-go">Where this may go</h2>
+<p>Possible direction only: none of this is in this release, and none of it is a commitment.</p>
+<ul>
+<li><strong>Deeper device identities</strong>, so that discovery and classification tools see a device type more completely. The <a href="MIMICRY-GUIDE.html">Mimicry guide</a> describes what a device presents today.</li>
+<li><strong>A companion simulator for user web traffic,</strong> to sit beside the device fleet.</li>
+<li><strong>In-place updates,</strong> instead of replacing the template and the devices.</li>
+</ul>
+<p>To get started, see the <a href="GETTING-STARTED.html">getting-started guide</a>.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On another hypervisor</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="on-another-hypervisor">On another hypervisor</h1>
+<p><strong>Read this first.</strong> The IoT Traffic Simulator is built for Proxmox VE. Only Proxmox is automated, and only Proxmox is supported.</p>
+<p>The image itself is an ordinary small Linux VM, so it can run elsewhere. But everything the Orchestrator's <strong>Proxmox</strong> tab does for you is then yours to do by hand, in your hypervisor's own tools.</p>
+<p>We are not experts in other hypervisors, and the steps on this page were not tried on any of them. Take them as a starting point, not as a tested procedure. Where this page uses another product's words, it is as we understand them. No support for other hypervisors is built into the product, and none is planned.</p>
+<p>The reference for everything on Proxmox is <a href="DEPLOY.html"><code>DEPLOY.html</code></a>.</p>
+<h2 id="what-the-orchestrator-does-on-proxmox-and-what-you-do-elsewhere">What the Orchestrator does on Proxmox, and what you do elsewhere</h2>
+<p>On Proxmox you give the Orchestrator an API token once. After that it does the middle column of work for you. On another hypervisor there is no token and no Proxmox tab.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>On Proxmox, with a token, the Orchestrator does this for you</th>
+<th>On another hypervisor, you do this</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The template</td>
+<td>Nothing: you import the disk image once and make it a template. The Orchestrator then clones from it.</td>
+<td>The same, in your hypervisor's format and tools (see "Deploy once, clone, then adjust" below).</td>
+</tr>
+<tr class="even">
+<td>Room on the host</td>
+<td>Reads the host's free memory, free storage and free VM IDs before every deploy, and refuses a deploy that does not fit.</td>
+<td>Check it yourself. Plan on 256 MB of memory and a small disk for each device.</td>
+</tr>
+<tr class="odd">
+<td>One VM for each device</td>
+<td>Clones the template once for each device, as a linked clone where the storage allows it.</td>
+<td>Clone the template once for each device.</td>
+</tr>
+<tr class="even">
+<td>VM names</td>
+<td>Names each VM after the device it becomes (type, zone, end of the MAC address).</td>
+<td>Name the VMs yourself. The device's own name is set at set-up and does not depend on the VM's name.</td>
+</tr>
+<tr class="odd">
+<td>MAC address</td>
+<td>Gives each card a MAC address that starts with the device type's maker prefix, so the device presents the right maker to discovery tools.</td>
+<td>Set each card's MAC address by hand, before the clone's first start. The prefix of each type is in the table "MAC prefix" of <a href="MIMICRY-GUIDE.html"><code>MIMICRY-GUIDE.html</code></a>, and under Help, Device types, on any device. The device cannot set its own MAC address. Skip this and everything still works; the devices then all present your hypervisor's maker.</td>
+</tr>
+<tr class="even">
+<td>Network</td>
+<td>Puts each card on the bridge you chose.</td>
+<td>Connect each card to the right virtual switch or port group.</td>
+</tr>
+<tr class="odd">
+<td>VLAN</td>
+<td>Writes the VLAN tag you entered on each card of the zone.</td>
+<td>Set the VLAN on the port group or on the VM's network adapter (see "VLANs elsewhere" below).</td>
+</tr>
+<tr class="even">
+<td>Start order</td>
+<td>Starts a zone's server first, waits until it has reported its address, then starts the clients one after another.</td>
+<td>Start the server of a zone first. Note its address from its console. Then start its clients.</td>
+</tr>
+<tr class="odd">
+<td>Orchestrator address</td>
+<td>Tells each new device the Orchestrator's address through the VM's guest agent.</td>
+<td>On the same network, nothing: devices find the Orchestrator by themselves. On another network, type the address at each device's console (menu: "Orchestrator address") or in its set-up page.</td>
+</tr>
+<tr class="even">
+<td>Set-up of each device</td>
+<td>Sets up each new device when it first reports: zone, role, device type, its server's address, admin password. The device is then managed, with no adoption needed.</td>
+<td>Press <strong>Set up</strong> for each new device on the Orchestrator's <strong>Fleet</strong> tab and fill in the same fields. This works without Proxmox. Or use the set-up page on each device, then <strong>Adopt</strong> it in the Orchestrator with its admin password.</td>
+</tr>
+<tr class="odd">
+<td>A server that comes back on another address</td>
+<td>Points the clients it deployed with that server at the new address by itself.</td>
+<td>Change <strong>My server</strong> on each client (Fleet, Device settings), or give the servers fixed addresses: a DHCP reservation, or a static address in the device's Settings.</td>
+</tr>
+<tr class="even">
+<td>Start, stop, remove</td>
+<td>Start, Stop, Remove, Stop all, Start all, Remove zone, in the Simulator VMs list. Stop is a clean shutdown. Remove also forgets the device.</td>
+<td>Use your hypervisor. Shut devices down cleanly so that they give their DHCP addresses back. After you delete a VM, press <strong>Forget</strong> for its device on the Fleet tab.</td>
+</tr>
+<tr class="odd">
+<td>Changing a VLAN later</td>
+<td><strong>Set VLAN tag in Proxmox</strong> changes the tag on a VM's card, or on a whole zone, and restarts the VMs.</td>
+<td>Change the VLAN in your hypervisor, then restart the VM so the device asks for a new address.</td>
+</tr>
+<tr class="even">
+<td>A link to each device's page</td>
+<td><strong>Update Proxmox notes</strong> writes a link to each device's web page into the notes of its VM.</td>
+<td>Open a device from the Orchestrator's Fleet tab: the address in its row opens its page. Or write the address into the VM's notes yourself, if your hypervisor has them.</td>
+</tr>
+<tr class="odd">
+<td>Host health</td>
+<td>Shows the host's CPU, memory and storage, and how many more devices fit.</td>
+<td>Look in your hypervisor's own console.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="what-works-without-proxmox-and-what-does-not">What works without Proxmox, and what does not</h2>
+<p><strong>Works, with no hypervisor integration at all:</strong></p>
+<ul>
+<li>Everything on the device itself: its dashboard, Settings, Mimicry page, Help, the console menu, tag and clear, relay, the protocol traffic and the outbound modes.</li>
+<li>The Orchestrator's <strong>Fleet</strong>, <strong>Settings</strong>, <strong>Live map</strong> and <strong>Log</strong>. Devices register themselves when they have the Orchestrator's address, or find it by discovery when they are on the same network.</li>
+<li>Set up, Adopt and Forget from the Orchestrator.</li>
+<li>Reaching devices on other networks. Relay Everywhere, TAG ALL, CLEAR ALL and the probe reach devices on other networks and VLANs on any hypervisor. This needs only an Orchestrator that manages the devices and shares its device list (its Settings, under Device list; on by default).</li>
+</ul>
+<p><strong>Does not work:</strong> the Orchestrator's <strong>Proxmox</strong> tab. That is Deploy a zone, Deploy stock fleet (the ready-made fleets), the Simulator VMs list, Set VLAN tag in Proxmox, Update Proxmox notes, and the host health strip. Without a Proxmox host the tab has nothing to connect to. The ready-made fleets are only lists of zones, types and numbers; you can build the same zones by hand from the table in <a href="DEPLOY.html"><code>DEPLOY.html</code></a>.</p>
+<h2 id="deploy-once-clone-then-adjust">Deploy once, clone, then adjust</h2>
+<p>This is the way we recommend. Do the slow part one time, then copy it.</p>
+<p><strong>1. Get the image in, once.</strong> Two ways:</p>
+<ul>
+<li><p><strong>The disk image.</strong> The release has a disk image in qcow2 format. KVM and libvirt read it as it is. For other hypervisors, convert it with their own import tool or with <code>qemu-img convert</code>: to VMDK for VMware, to VHDX for Hyper-V. For example:</p>
+<pre><code>qemu-img convert -O vmdk iotsim-&lt;version&gt;.qcow2 iotsim-&lt;version&gt;.vmdk
+qemu-img convert -O vhdx iotsim-&lt;version&gt;.qcow2 iotsim-&lt;version&gt;.vhdx</code></pre>
+<p>Some hypervisors want one more import step for a converted disk. Follow their documentation.</p></li>
+<li><p><strong>The install ISO.</strong> Create an empty VM with a 1 GB disk, boot it from the ISO, and it installs itself with no questions and restarts into the device. Then remove the ISO. This is the way to install one device at a time. A VM installed this way has already started once, so it is not a clean source for clones (see step 3). For a template, use the disk image.</p></li>
+</ul>
+<p><strong>2. Give the VM this hardware.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CPU</td>
+<td>1 virtual CPU</td>
+</tr>
+<tr class="even">
+<td>Memory</td>
+<td>256 MB</td>
+</tr>
+<tr class="odd">
+<td>Disk</td>
+<td>the imported disk (512 MB), or 1 GB for the ISO</td>
+</tr>
+<tr class="even">
+<td>Network</td>
+<td>one network card; the device asks for an address over DHCP</td>
+</tr>
+<tr class="odd">
+<td>Firmware</td>
+<td>BIOS, not UEFI (on Hyper-V, as we understand it, a Generation 1 VM)</td>
+</tr>
+<tr class="even">
+<td>Operating system type</td>
+<td>Linux, 64-bit</td>
+</tr>
+</tbody>
+</table></div>
+<p>On Proxmox the image starts from a VirtIO, SCSI or SATA disk and uses a VirtIO network card. Which of your hypervisor's virtual disk controllers and network cards the image has drivers for, we have not checked. If the VM does not find its disk, try a SATA disk. If it has no network, try another card model.</p>
+<p><strong>3. Make it a template before its first start.</strong> This matters. A device makes its identity the first time it starts: its machine ID, its SSH keys, its web certificate, and a device name from its own MAC address. If you start the VM first and then clone it, every clone carries the same identity and the same admin sign-in. The Orchestrator recognises a device by its certificate, so it would treat all those clones as one device. <strong>Re-provision</strong> on a clone's web page makes a new machine ID and new SSH keys and runs set-up again, but it does not make a new certificate. So: import, set the hardware, and turn it into a template (or keep it as a powered-off master copy) without starting it.</p>
+<p><strong>4. Clone once for each device.</strong> A full clone always works. A linked clone saves disk space where your hypervisor has it. Create one more clone for the Orchestrator if you want one: it is the same image, set up in the Orchestrator role.</p>
+<p><strong>5. Adjust each clone, before you start it.</strong></p>
+<ul>
+<li><strong>MAC address:</strong> the device type's prefix, then three bytes of your own, different on every VM. Some hypervisors accept only certain ranges for a manual MAC address unless you change a setting; check yours.</li>
+<li><strong>Network and VLAN:</strong> the right virtual switch or port group for its zone.</li>
+</ul>
+<p><strong>6. Start and set up.</strong> Start the Orchestrator's VM first and set it up. Then, zone by zone, start the server, then its clients. Set each one up from the Orchestrator's Fleet tab, or in its own web page (its address is on its console). A device that nobody sets up starts its traffic by itself after two minutes, with the default settings.</p>
+<p>Your hypervisor will probably not show a device's address. The image carries the guest agent for QEMU and KVM only. Read the address on the device's console.</p>
+<h2 id="the-words-here-and-elsewhere">The words, here and elsewhere</h2>
+<p>Our guides use Proxmox words. This table gives the nearest words elsewhere, as we understand them. It is a help for reading, not a reference for those products.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>In our guides (Proxmox)</th>
+<th>VMware vSphere / ESXi</th>
+<th>Microsoft Hyper-V</th>
+<th>Plain KVM / libvirt</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Bridge (for example <code>vmbr0</code>)</td>
+<td>virtual switch, and a port group on it</td>
+<td>virtual switch</td>
+<td>bridge, or a virtual network</td>
+</tr>
+<tr class="even">
+<td>VLAN tag on the VM's network card</td>
+<td>VLAN ID of the port group the card is on</td>
+<td>VLAN ID of the VM's network adapter (access mode)</td>
+<td>VLAN tag on the VM's interface, or one bridge for each VLAN</td>
+</tr>
+<tr class="odd">
+<td>A card with no tag on a VLAN-aware bridge (a trunk)</td>
+<td>a port group that passes all VLANs (VLAN ID 4095, or a VLAN trunk range on a distributed switch)</td>
+<td>a network adapter in trunk mode</td>
+<td>a trunk on the VM's interface</td>
+</tr>
+<tr class="even">
+<td>"VLAN aware" tick box on the bridge</td>
+<td>no such tick box; the VLAN is set on each port group</td>
+<td>no such tick box; the VLAN is set on each adapter</td>
+<td>depends on the kind of bridge</td>
+</tr>
+<tr class="odd">
+<td>Template</td>
+<td>template</td>
+<td>no exact match: an exported VM or a copied disk</td>
+<td>a powered-off master VM or a base disk</td>
+</tr>
+<tr class="even">
+<td>Linked clone</td>
+<td>linked clone</td>
+<td>differencing disk</td>
+<td>a disk with a backing file</td>
+</tr>
+<tr class="odd">
+<td>QEMU guest agent</td>
+<td>VMware Tools (not in the image)</td>
+<td>integration services (not checked)</td>
+<td>QEMU guest agent (in the image)</td>
+</tr>
+<tr class="even">
+<td>Pool</td>
+<td>resource pool or folder</td>
+<td>no exact match</td>
+<td>no exact match</td>
+</tr>
+<tr class="odd">
+<td>VMID</td>
+<td>the VM's name or ID</td>
+<td>the VM's name or ID</td>
+<td>the domain's name</td>
+</tr>
+<tr class="even">
+<td>Node</td>
+<td>host</td>
+<td>host</td>
+<td>host</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="vlans-elsewhere">VLANs elsewhere</h2>
+<p>The rule is the same on every hypervisor: the device never adds a VLAN tag. The port it is connected to does.</p>
+<p>On Proxmox that port is the VM's network card. Elsewhere it is usually the port group (VMware) or the VM's network adapter (Hyper-V).</p>
+<p>The whole idea, with the picture of one trunk to a Zscaler Zero Trust Branch (ZTB) or to any gateway or switch that knows the VLANs, and the usual mistakes, is in "VLANs in five minutes" in <a href="DEPLOY.html"><code>DEPLOY.html</code></a>.</p>
+</main>
+</body>
+</html>

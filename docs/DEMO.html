@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running the iotsim demo</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="running-the-iotsim-demo">Running the iotsim demo</h1>
+<p>This is the script an operator follows to show micro-segmentation with a fleet of iotsim devices: normal traffic, a state change that spreads from device to device, and a single firewall rule that stops the spread while everything else keeps working.</p>
+<p>Everything in it is benign. The "spread" is a plain, unauthenticated HTTP request between your own lab VMs on one fixed port, TCP 4450, which exists so that you can block it. The external sites a tagged device visits are ordinary public websites. A reboot always returns a device to <code>baseline</code>.</p>
+<p>Placeholders: <code>&lt;node&gt;</code> is the Proxmox host, <code>&lt;bridge&gt;</code> the bridge the devices are on, <code>&lt;template-vmid&gt;</code> the iotsim template, <code>&lt;vmid&gt;</code> a device VM, <code>&lt;device-ip&gt;</code> a device's address, <code>&lt;MAC&gt;</code> a NIC's MAC address.</p>
+<h2 id="words-used-on-screen">Words used on screen</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>baseline</code></td>
+<td>normal device state</td>
+</tr>
+<tr class="even">
+<td><code>tagged</code></td>
+<td>the device is flagged into the suspect state: it also visits the Suspect sites (mode 3)</td>
+</tr>
+<tr class="odd">
+<td>relay</td>
+<td>what a tagged device does every ~30 s: <strong>Off</strong> (nothing), <strong>My zone</strong> (a client asks its own server, a server one of its clients) or <strong>Everywhere</strong> (any baseline device it can reach). A device it tags takes the same relay setting</td>
+</tr>
+<tr class="even">
+<td>TAG ALL / CLEAR ALL</td>
+<td>send tag / clear to every device on this device's Fleet tab at once (on a server, CLEAR ALL also reaches the devices that sent it a Heartbeat in the last 10 minutes)</td>
+</tr>
+<tr class="odd">
+<td>fleet</td>
+<td>the other iotsim devices this one found on its own network segment (mDNS), plus a client's "my server" address. A device managed by an Orchestrator that shares its device list also lists the other devices reporting to that Orchestrator, on any network, marked "via Orchestrator"</td>
+</tr>
+<tr class="even">
+<td>phone-home</td>
+<td>the periodic HTTPS request to the vendor URL</td>
+</tr>
+<tr class="odd">
+<td>Suspect Activity</td>
+<td>outbound mode 3: suspect-site fetches and closed-port probes; a tagged device always runs at it, and an operator can also set it by hand on a baseline device</td>
+</tr>
+<tr class="even">
+<td>Orchestrator</td>
+<td>the optional management VM: one sign-in, every device, the live map and the log</td>
+</tr>
+<tr class="odd">
+<td>controller</td>
+<td>whatever enforces policy between devices (here: the Proxmox firewall)</td>
+</tr>
+<tr class="even">
+<td>Zone</td>
+<td>the devices that share one fleet tag ("Zone (fleet tag)" in Settings); the Orchestrator groups its Fleet tab and map by zone. Relay <strong>My zone</strong> follows client/server links, not the tag</td>
+</tr>
+<tr class="odd">
+<td>Conduit</td>
+<td>a path the controller allows between zones, or from a zone to the outside (vendor, web, suspect sites)</td>
+</tr>
+<tr class="even">
+<td>Purdue level</td>
+<td>a label per device (0–5, 3.5 = DMZ); not set reads as the device type's level, or for the generic type 2 on a server and 1 on a client. It changes nothing on the wire</td>
+</tr>
+<tr class="odd">
+<td>outbound mode</td>
+<td>1 Phone home only, 2 Phone home + web, 3 Suspect Activity</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="before-the-demo">Before the demo</h2>
+<ol type="1">
+<li><p><strong>Bring up a fleet.</strong> Import the template and clone three to five devices, as in <a href="DEPLOY.html"><code>DEPLOY.html</code></a> ("Path 1: template and clones"). Put them all on <code>&lt;bridge&gt;</code> and start them. (With an Orchestrator connected to Proxmox, <strong>Deploy a zone</strong> or <strong>Deploy stock fleet</strong> on its Proxmox tab creates and sets up the devices for you (the five OT and building zones are ticked, the three Healthcare and the three Automotive zones are not; the buttons <strong>OT and building</strong>, <strong>Healthcare</strong>, <strong>Automotive</strong> and <strong>All</strong> tick a group), about 30 seconds per device, already set up; then go on with "Running the demo from the Orchestrator".) Each console shows the device name and its address; the Proxmox summary page shows the address too (guest agent).</p></li>
+<li><p><strong>Set each one up.</strong> Open <code>http://&lt;device-ip&gt;/</code> in a browser. The setup wizard asks for a device name, a role and an admin password. Make <strong>one</strong> device the server ("Server: answers traffic from clients") and the rest clients. The role you pick in the wizard applies at once, with no reboot. (A role changed later in Settings, or from the console menu, is saved and applies after a reboot: the message after saving offers <strong>Reboot now</strong> (the console menu asks "Reboot now?"), or later Settings, Device, "Reboot". Until then the dashboard shows the running role and the pending one.) A device that is not set up starts no protocol traffic for its first two minutes (the wizard counts it down); it starts at once when you finish the wizard.</p></li>
+<li><p><strong>Point the clients at the server</strong> (optional). A client finds the server by itself over mDNS. To pin it: Settings, "Zone, Purdue level, server and Orchestrator", enter the server's address, "Save server".</p>
+<p>A pinned address is also a <strong>fleet member</strong>, even when the server is on another segment where mDNS does not reach (use <code>&lt;server-ip&gt;</code>, an IPv4 address; a hostname is not added to the fleet). It appears on the dashboard's Fleet tab with a "pinned" mark. While it answers on the tag port it shows its real name, role and state; while it does not, the row shows only its address and a neutral "no answer" badge, and Tag and Clear still work. Relay, TAG ALL, CLEAR ALL and the per-peer Tag and Clear all include it. This is how a tag follows a client to its server across segments. The link is one direction: the client lists its server, but the server does not list the client unless it can discover it too (or you pin the client's address on the server), or an Orchestrator that manages both shares its device list with them. Relay at <strong>My zone</strong> does not need that: a server asks the devices that sent it traffic in the last 10 minutes, wherever they are.</p>
+<p>A device that has not been through setup already runs as a client, so it can be tagged and can relay before you set it up.</p></li>
+<li><p><strong>Prepare the block, switched off</strong> (see "The one-port block" below), so the demo needs only one click to apply it.</p></li>
+<li><p>Open the dashboard of two or three devices side by side, signed in as admin (the "Sign in" button; viewing needs no sign-in, the controls do).</p></li>
+</ol>
+<p>Give the fleet three or four minutes before you start: the traffic protocols start one after another over the first ~3 minutes. The "what can I reach" list (Reachable hosts) fills more slowly: a device's first sweep of its own /24 takes about 5 minutes.</p>
+<p>A staged fleet can wait stopped. On the Orchestrator's Proxmox tab, <strong>Stop all</strong> at the top of Simulator VMs shuts every simulator VM down cleanly (it asks first); the devices send no traffic and use nothing on the host. About 10 minutes before the demo press <strong>Start all</strong>: the devices come back in baseline, with empty counters and logs, within a minute or two (four VMs start at a time), and the first sweep follows. A server can come back at another address; the Orchestrator then points the clients it deployed with that server at the new address by itself (one line each in its Log). Then look down the Simulator VMs list all the same: a client still marked "pinned to …; its server is now at …" is one it leaves to you (its server address was typed at deploy, or changed by hand since) and needs its My server field corrected (the Settings tab) before you show the fleet. After the demo, <strong>Stop all</strong> again.</p>
+<h2 id="the-demo">The demo</h2>
+<h3 id="1-normal-traffic">1. Normal traffic</h3>
+<p>At the top of the dashboard are the device's controls (Tag this device, Clear this device, Relay, Outbound mode, TAG ALL and CLEAR ALL) and five tiles (Fleet, Traffic, Reachable hosts, External fetches, System). Under them are tabs: Fleet, Traffic, Reachable hosts, External fetches, Log and System. One tab is shown at a time (a tile opens its tab), and a long list scrolls inside its tab. Reachable hosts is refreshed by a sweep of the device's own subnet (about 5 minutes), after which the device pauses 15 minutes by default (Settings, Network, "Pause between reachability sweeps": 5, 10, 15 or 30; the Orchestrator's Settings tab sets it for a device too). After 30 minutes with no clicks or key presses on the Orchestrator or the device's pages (a page merely left open does not count) the pause becomes 60 minutes; the first click brings back the set pause and starts a sweep within about 10 seconds. If you have just changed a controller rule and do not want to wait, press <strong>Sweep now</strong> on the Reachable hosts tab.</p>
+<ul>
+<li><strong>Traffic</strong> tab: on a client, every protocol it starts shows requests sent and replies received; on the server, requests received. The <code>Dir</code> column says which way a row goes: <code>out</code> when the device starts the exchange, <code>in</code> when it answers. Seventeen protocols on their real ports (TCP: HTTP REST 8080, Telnet 23, SQL 3306, MQTT 1883, FTP 21, DICOM 104, HL7 2575, Modbus 502, Open Protocol 4545, EtherNet/IP 44818, MTConnect 5000, Label Print 9100; UDP: Heartbeat 9999, Syslog 514, DNS 53, NTP 123, SNMP 161). The last four are started by the zone's server and answered by its clients, so a client's row for them reads <code>in</code>.</li>
+<li><strong>Fleet</strong> tab: every other device, with its role and state, all <code>baseline</code>.</li>
+<li><strong>Outbound mode</strong> control, in the controls at the top: devices start at <strong>Phone home only</strong>. Choose <strong>Phone home + web</strong> to add ordinary baseline sites, or <strong>Suspect Activity</strong> to add the Suspect sites (mode 3) and closed-port probes without tagging the device (that choice is not kept across a reboot). Changing it needs the admin password.</li>
+<li><strong>External fetches</strong> tab: <code>HOME</code> lines (phone-home to the vendor URL over HTTPS), and at Phone home + web the occasional <code>FETCH</code> of an ordinary baseline site.</li>
+</ul>
+<h3 id="2-tag-and-relay-three-scenes">2. Tag and relay: three scenes</h3>
+<p>The <strong>Relay</strong> control beside the Tag buttons has three positions. It can be set only while the device is tagged, and Clear or a reboot puts it back to Off.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Relay</th>
+<th>What the tagged device does about every 30 s</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Off</td>
+<td>Nothing. Only this device is tagged.</td>
+</tr>
+<tr class="even">
+<td>My zone</td>
+<td>A client asks its own server (the pinned one, else the one it uses) to become tagged; a server asks one of its own clients (a device that sent it a Heartbeat in the last 10 minutes; a client with Heartbeat switched off is not reached). Nobody else.</td>
+</tr>
+<tr class="odd">
+<td>Everywhere</td>
+<td>Asks one baseline device it can reach, as far as the network lets it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A device that gets tagged this way takes the same relay setting, so the spread continues the same way. A tag you send by hand (Tag on a Fleet tab line, or <strong>TAG ALL</strong>) carries your device's relay setting too; with relay <strong>Off</strong> it tags only, and the receiving device's relay stays as it was.</p>
+<p><strong>Scene 1: one device.</strong> On a client: <strong>Tag this device</strong>, relay <strong>Off</strong>.</p>
+<ol type="1">
+<li>The device turns <code>tagged</code>, and its Outbound mode moves to <strong>Suspect Activity</strong> (locked until it is cleared). Its External fetches tab starts showing <code>TAG</code> lines, visits to the Suspect sites (mode 3) (public sites hosted in a flagged country), about every 30 s, and <code>PROBE</code> lines: one TCP connect per round to port 4444 on each fleet peer, which nothing listens on, so each is refused.</li>
+<li>Nothing else changes: every other device stays <code>baseline</code>. Press <strong>Clear this device</strong>.</li>
+</ol>
+<p><strong>Scene 2: one zone.</strong> On the same client: <strong>Tag this device</strong>, then relay <strong>My zone</strong>.</p>
+<ol type="1">
+<li>Within about 30 s its server turns <code>tagged</code> (relay My zone), then, round by round, the server's other clients. Devices that are not this server's clients, such as a second server and its clients, stay <code>baseline</code>.</li>
+<li><strong>The Fleet tab can lag by up to ~15 s</strong> (devices re-browse every 15 s); a device's own dashboard header changes at once.</li>
+<li>Press <strong>CLEAR ALL</strong> on the server: every device in its fleet, every device that sent it a Heartbeat in the last 10 minutes (also on another segment), and the server itself return to <code>baseline</code> with relay off.</li>
+</ol>
+<p><strong>Scene 3: across zones.</strong> On one device: <strong>Tag this device</strong>, then relay <strong>Everywhere</strong>.</p>
+<ol type="1">
+<li>About every 30 s it asks one baseline device from its Fleet tab, and that device relays Everywhere too: the devices turn <code>tagged</code> one after another, across servers and their clients, and through a pinned server to another segment. With an Orchestrator that shares its device list (on by default), the Fleet tab also holds the devices on other networks and VLANs that report to that Orchestrator, marked "via Orchestrator", and the relay reaches them too (see "The demo across VLANs" below).</li>
+<li>When the whole fleet is tagged, press <strong>CLEAR ALL</strong> on any device: every device in its fleet and the device itself return to <code>baseline</code> with relay off.</li>
+</ol>
+<h3 id="3-apply-the-one-port-block">3. Apply the one-port block</h3>
+<p>Switch on the firewall rule that drops TCP 4450 between devices (below). Nothing else changes: web UIs, traffic and fetches use other ports.</p>
+<h3 id="4-tag-again-containment">4. Tag again: containment</h3>
+<ol type="1">
+<li>On device 1: <strong>Tag this device</strong>, then relay <strong>Everywhere</strong> again.</li>
+<li>Device 1 is <code>tagged</code>, and its suspect-site fetches start again, but nothing spreads: every other device stays <code>baseline</code> however long you wait.</li>
+<li>Press <strong>TAG ALL</strong> on device 1. The result box reads <code>TAG ALL: 0 delivered, N failed</code> and lists each peer with its error (for example <code>context deadline exceeded</code>): the controller dropped every request.</li>
+<li>Meanwhile everything else keeps working: every dashboard still loads and updates, the Traffic counters keep rising, the Fleet tab still lists every device (mDNS is not blocked), phone-home continues.</li>
+<li>The Log tab of device 1 shows each relay attempt failing.</li>
+</ol>
+<p>Then switch the block off again: within about 30 s the next relay attempt gets through and the spread resumes. This shows it was the one rule that held it back.</p>
+<h3 id="5-reboot--baseline">5. Reboot = baseline</h3>
+<p>Reboot any tagged device (Proxmox "Reboot" or "Reset", or Settings, Device, "Reboot"). It comes back <code>baseline</code> with relay off. The state lives in memory only and is never written to disk; a device never tags itself at boot.</p>
+<p>To end the demo: <strong>CLEAR ALL</strong> on a device that sees the whole fleet (or reboot them all), then switch the block off for the next run.</p>
+<h2 id="running-the-demo-from-the-orchestrator">Running the demo from the Orchestrator</h2>
+<p>With an Orchestrator deployed and the devices adopted (<a href="DEPLOY.html"><code>DEPLOY.html</code></a>, "Deploying the Orchestrator"), the whole demo runs from one browser tab: open <code>http://&lt;orchestrator-ip&gt;/</code> and sign in with the Orchestrator's admin password. (Every page and link uses plain <code>http://</code>; devices and the Orchestrator also answer on HTTPS with a self-signed certificate, which browsers warn about.)</p>
+<ol type="1">
+<li><p><strong>Fleet.</strong> A list beside the table has <strong>All zones</strong> and one entry per zone, and the table shows one of them at a time. <strong>All zones</strong> is one compact line per device, servers first: zone (as a pill), name (marked <strong>SRV</strong>, a filled square, or <strong>CLI</strong>, an outlined round badge), address, device type, state, relay, outbound mode and server, with <strong>Tag</strong> and <strong>Clear</strong> on the line. A zone's own view adds a second line per device with its MAC, version, time of its last report, Purdue level, whether this Orchestrator manages it, and its other actions (<strong>Settings</strong>, <strong>Reboot</strong>, <strong>Forget</strong> and the relay switch); its heading has <strong>Tag all in this zone</strong> and <strong>Clear all in this zone</strong>. A grey line marked "not reporting" has not reported for 45 s. The address opens that device's own dashboard in a new tab.</p></li>
+<li><p><strong>Live map.</strong> Devices are dots grouped by zone (servers are squares with a square outline, matching the <strong>SRV</strong> badge on the Fleet tab; clients are circles, <strong>CLI</strong>), with three outside destinations across the top, under "Outside the zones — via conduit": <em>Phone home</em>, <em>Web</em> and <em>Suspect sites</em>. Each zone is drawn as its server with its clients around it (<strong>Constellations</strong>) or as a column, server at the top (<strong>Lanes</strong>); right-click a device, or press and hold on a touch screen, for its controls, and right-click a zone's name for the zone's. Each phone-home, web fetch and suspect-site fetch draws an arc to its destination; tag requests between devices and closed-port probes draw arcs between devices (probes dashed, ending short when refused). A thin line with moving dots shows protocol traffic from a client to its server. The chart beside it counts events per minute for the last 30 minutes. Click a device to see its lines in the Log.</p></li>
+<li><p><strong>Raise one device to Suspect Activity.</strong> Tick a device on the Fleet tab and press <strong>3 Suspect</strong> under "Outbound mode" in the bar that reads "N selected". The device stays <code>baseline</code> but starts suspect-site fetches and closed-port probes: orange arcs to <em>Suspect sites</em> and dashed arcs to its neighbours appear on the map. Its dot keeps the baseline colour with a dashed amber outline ("Mode 3 by hand"), the map summary counts it as "in mode 3 by hand", and its Fleet line reads "3 Suspect Activity (by hand)": orange arcs alone do not mean a device is tagged. Press <strong>1 Phone home</strong> to bring it back.</p></li>
+<li><p><strong>Tag with relay and watch it spread.</strong> On one device's line press <strong>Tag</strong>, then set its relay (the relay switch on its second line in its zone's view, or the Relay buttons in the bar for selected devices) to <strong>My zone</strong> (its server, or its own clients, follow and the spread stops there) or <strong>Everywhere</strong> (any baseline device it can reach). Its Relay column reads "zone" or "everywhere". On the map its dot turns red with a ring, pink tag-request arcs go to its neighbours, and they turn red one after another (about every 30 s). A Tag pressed on the Orchestrator sets the state only: the device's relay setting stays as it was. The bar for selected devices sets relay for every selected device at once.</p>
+<p>The Orchestrator can also set relay on a device that is still <code>baseline</code>: its Relay column reads "zone (armed)" and the device's own dashboard shows "relay set by Orchestrator: My zone — starts when tagged". Nothing happens until the device is tagged; then it relays at that setting. So you can arm a client at <strong>My zone</strong> ahead of time and later press <strong>Tag</strong> on it to show its server follow. Clear (or a reboot) sets relay back to Off.</p></li>
+<li><p><strong>Clear.</strong> Select all devices and press <strong>Clear</strong> (in the bar for selected devices). Every device returns to <code>baseline</code> with relay off. If another installation shares the network and still has tagged devices with relay on, they will tag these again: press <strong>Clear everything on this network</strong> (Fleet tab). It clears every managed device and, over the tag port, every like-build device the Orchestrator has discovered, managed by it or not, twice a few seconds apart. A controller blocking TCP 4450 shows the unmanaged ones as "not reached".</p></li>
+<li><p><strong>Apply the one-port block</strong> on the controller (below) and tag one device with relay <strong>Everywhere</strong> again. The pink tag-request arcs still leave the device, but no neighbour turns red: the controller drops TCP 4450. The Log shows <code>[TAG] no answer from …</code> lines. Meanwhile the Orchestrator still tags and clears any device: press <strong>Tag</strong> on another device's line and it turns red at once. Operator actions use TCP 443 from the Orchestrator, never the tag port, so blocking 4450 contains device-to-device relay and nothing else.</p></li>
+<li><p><strong>Log.</strong> The merged lines of every device, newest first, filtered by device, kind or text; <strong>Pause</strong> holds the view, <strong>Download CSV</strong> saves what is filtered.</p></li>
+</ol>
+<p>The Orchestrator never tags anything by itself; every change on the map comes from a button you pressed or from relay between devices.</p>
+<h2 id="the-demo-across-vlans">The demo across VLANs</h2>
+<p>This is the same demo with each zone on its own VLAN and a controller between the VLANs, for example a Zscaler Zero Trust Branch (ZTB) on a trunk (<a href="DEPLOY.html"><code>DEPLOY.html</code></a>, "VLANs in five minutes"). The block is then a rule on that controller, not on the Proxmox firewall.</p>
+<p>Devices find each other by themselves only inside their own VLAN. What carries a tag from one VLAN to another is the Orchestrator's device list: the Orchestrator gives every device it manages the addresses of the other devices that report to it. Relay <strong>Everywhere</strong>, <strong>TAG ALL</strong>, <strong>CLEAR ALL</strong> and the closed-port probe use that list. Relay <strong>My zone</strong> does not.</p>
+<p>Before you start:</p>
+<ul>
+<li>Give each zone its VLAN: the <strong>VLAN tag</strong> field of <strong>Deploy a zone</strong>, or <strong>Set VLAN tag in Proxmox</strong> in Simulator VMs for a zone that is already deployed. The VLAN must exist on the controller, and the bridge must be VLAN aware.</li>
+<li>Every device is managed by the Orchestrator and reports to it, so there is a route both ways between the Orchestrator and each VLAN.</li>
+<li>On the Orchestrator's Settings tab, under <strong>Device list</strong>, <strong>Share the device list with devices</strong> is on. It is on by default.</li>
+<li>Check it on one device's dashboard: its Fleet tab lists the devices of the other VLANs, marked "via Orchestrator".</li>
+</ul>
+<p>What to do, and what to expect:</p>
+<ol type="1">
+<li><strong>With TCP 4450 allowed between the VLANs.</strong> Tag one device and set its relay to <strong>Everywhere</strong> (on its dashboard, or <strong>Tag</strong> and the relay switch on the Orchestrator). About every 30 s it asks one baseline device from its list, and each device it tags does the same. Devices turn <code>tagged</code> one after another, in its own VLAN and in the others. On the Orchestrator's Live map the pink tag-request arcs cross from zone to zone.</li>
+<li><strong>Clear.</strong> Select all devices on the Orchestrator's Fleet tab and press <strong>Clear</strong>.</li>
+<li><strong>Block TCP 4450 between the VLANs</strong> on the controller, and leave every other flow as it is.</li>
+<li><strong>Tag the same device again, relay Everywhere.</strong> The devices in other VLANs stay <code>baseline</code> however long you wait: the tag stops at the VLAN boundary. The Log shows a <code>[TAG] no answer from …</code> line for each attempt. Devices in the tagged device's own VLAN can still turn <code>tagged</code>, unless the controller also filters inside a VLAN: traffic between two devices on one unfiltered segment does not pass the controller.</li>
+<li><strong>Press TAG ALL on the tagged device.</strong> The result lists each peer in another VLAN as failed.</li>
+<li><strong>Show what still works.</strong> The Traffic counters keep rising, because a client and its server are in the same zone. Phone-home continues. The devices keep reporting to the Orchestrator (TCP 80), and the Orchestrator's own <strong>Tag</strong> and <strong>Clear</strong> still reach every device (TCP 443), so the Fleet tab and the Live map stay current.</li>
+<li><strong>Lift the block.</strong> Within about 30 s the next relay round gets through and devices in the other VLANs turn <code>tagged</code> again.</li>
+</ol>
+<p>The probe crosses the VLANs too. A device in mode 3 tries the closed port (TCP 4444) on the peers it learned from the Orchestrator, so the controller sees those attempts. A peer that is reached refuses the connection ("refused"); if the controller drops it, it counts as "no answer".</p>
+<p>A device that no Orchestrator manages gets no list. It knows only the devices on its own segment and its "my server" address, so with relay Everywhere it reaches another VLAN only through a pinned server. Turning the switch off on the Orchestrator has the same effect for every device: they drop the list with their next report.</p>
+<p>The flows the controller must keep allowing are in <a href="DEPLOY.html"><code>DEPLOY.html</code></a>, "Flows to allow under strict per-device isolation".</p>
+<h2 id="the-one-port-block">The one-port block</h2>
+<h3 id="proxmox-ve-firewall">Proxmox VE firewall</h3>
+<p>Treat the Proxmox steps below as the intended procedure and confirm them on first use. What to look for: with the block on, no tag reaches a peer and everything else keeps working; with it off, the spread resumes.</p>
+<p>The Proxmox firewall is <strong>off by default</strong>, and a rule does nothing until the firewall is on at <strong>all three</strong> levels: datacenter, node, and the VM's network card. Inside one bridge the devices talk to each other directly, so without the firewall on each NIC nothing can stop them: <strong>devices on one unfiltered bridge can always reach each other.</strong></p>
+<p>One-time setup (web UI):</p>
+<ol type="1">
+<li><strong>Datacenter → Firewall → Options → Firewall: Yes.</strong> Before you do this, check that you can still reach Proxmox afterwards: with the datacenter firewall on, the hosts accept the web UI (8006) and SSH from their own local network by default. If you manage Proxmox from another network, first add a datacenter rule that accepts your management address.</li>
+<li><strong>Datacenter → Firewall → Security Group → Create</strong>, name <code>iotsim-tagport</code>. Add one rule to it: Direction <code>in</code>, Action <code>DROP</code>, Protocol <code>tcp</code>, Dest. port <code>4450</code>, Enable <strong>unticked</strong> (the demo ticks it).</li>
+<li><strong><code>&lt;node&gt;</code> → Firewall → Options → Firewall: Yes</strong> (it usually is already).</li>
+<li>For <strong>each device VM</strong>:
+<ul>
+<li><strong>Hardware → Network Device (net0) → Edit → Firewall: ticked.</strong> (Clones made with <code>qm create … --net0 virtio,bridge=&lt;bridge&gt;</code> have it unticked.)</li>
+<li><strong>Firewall → Options → Firewall: Yes</strong>, and <strong>Input Policy: ACCEPT</strong>. The VM's default input policy is DROP, which would block the web UI and every protocol, not just the tag port.</li>
+<li><strong>Firewall → Insert: Security Group</strong> → <code>iotsim-tagport</code>, Enable ticked.</li>
+</ul></li>
+</ol>
+<p>The demo switch: <strong>Datacenter → Firewall → Security Group → <code>iotsim-tagport</code></strong>, tick <strong>Enable</strong> on the DROP rule to apply the block, untick it to lift it. The change takes effect within a few seconds.</p>
+<p>The same from the node's shell:</p>
+<pre><code># Datacenter: firewall on, and the security group with the rule switched off
+cat &gt;&gt; /etc/pve/firewall/cluster.fw &lt;&lt;&#39;EOF&#39;
+[OPTIONS]
+enable: 1
+
+[group iotsim-tagport]
+|IN DROP -p tcp -dport 4450 -log nolog
+EOF
+
+# Each device VM: firewall on, input policy ACCEPT, the group applied
+cat &gt; /etc/pve/firewall/&lt;vmid&gt;.fw &lt;&lt;&#39;EOF&#39;
+[OPTIONS]
+enable: 1
+policy_in: ACCEPT
+
+[RULES]
+GROUP iotsim-tagport
+EOF
+
+# Each device VM: firewall on its NIC (keep the NIC&#39;s MAC address)
+qm set &lt;vmid&gt; --net0 virtio=&lt;MAC&gt;,bridge=&lt;bridge&gt;,firewall=1</code></pre>
+<p>The leading <code>|</code> in <code>cluster.fw</code> marks the rule disabled; delete the <code>|</code> (or tick Enable in the web UI) to apply the block, put it back to lift it. If <code>cluster.fw</code> already has an <code>[OPTIONS]</code> section, add <code>enable: 1</code> there instead of a second section. Check with <code>pve-firewall status</code> (it should say <code>enabled/running</code>).</p>
+<p>Tip: set the firewall up on the template <strong>before</strong> cloning (net0 firewall ticked, VM firewall options, security group). Clones copy the VM's firewall settings.</p>
+<h3 id="any-other-controller">Any other controller</h3>
+<p>Any segmentation controller that can drop TCP 4450 between devices works the same way: an SDN policy, a firewall VM between VLANs, a switch ACL, a zero-trust agent. Block TCP 4450 from device to device and leave everything else alone; the devices behave exactly as above. The controller has to sit <strong>between</strong> the devices: if two devices share a segment that nothing filters, they reach each other directly.</p>
+<p>In zone and conduit terms: each fleet tag is a zone, and every path the controller lets through (between zones, or from a zone to the vendor, the web or the suspect sites) is a conduit. The two ways to lay the zones out on Proxmox are in <a href="DEPLOY.html"><code>DEPLOY.html</code></a>, "Two deployment shapes".</p>
+<h2 id="ports-for-writing-other-policies">Ports (for writing other policies)</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Port</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>TCP 4450</td>
+<td>tag port: the only thing the demo blocks</td>
+</tr>
+<tr class="even">
+<td>TCP 80, 443</td>
+<td>web UI and API</td>
+</tr>
+<tr class="odd">
+<td>TCP 21, 23, 104, 502, 1883, 2575, 3306, 8080</td>
+<td>simulated protocols (client → server)</td>
+</tr>
+<tr class="even">
+<td>TCP 4545, 44818, 5000, 9100</td>
+<td>simulated protocols (server → its clients: Open Protocol, EtherNet/IP, MTConnect, Label Print)</td>
+</tr>
+<tr class="odd">
+<td>UDP 53, 123, 161, 514, 9999</td>
+<td>simulated protocols (client → server)</td>
+</tr>
+<tr class="even">
+<td>UDP 5353</td>
+<td>mDNS fleet discovery (multicast, same segment)</td>
+</tr>
+<tr class="odd">
+<td>TCP 80, 443 outbound</td>
+<td>baseline and suspect-site fetches (HTTP), phone-home (HTTPS; a second phone-home may be HTTP)</td>
+</tr>
+<tr class="even">
+<td>TCP 4444 (device → device)</td>
+<td>closed-port probe at Suspect Activity; nothing listens, so it is refused</td>
+</tr>
+<tr class="odd">
+<td>UDP 123 outbound</td>
+<td>NTP clock sync (optional)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="if-something-looks-wrong">If something looks wrong</h2>
+<ul>
+<li><strong>Nothing spreads even without the block:</strong> relay is Off on the tagged device; at My zone, a client has no server yet (its Log says <code>relay zone: no server known</code>) or a server has had no client traffic in the last 10 minutes; or the others are not in its Fleet tab. A device on another segment is listed only when an Orchestrator manages both devices and shares its device list (Settings, Device list; on by default), or as a client's pinned server: mDNS does not cross routers. Check that both devices report to the Orchestrator and are managed by it, or pin the other side's address under "my server".</li>
+<li><strong>The block does nothing:</strong> the firewall is not on at all three levels, or the NIC's Firewall box is unticked. On the node, <code>pve-firewall status</code> must say running.</li>
+<li><strong>Everything is blocked, not just 4450:</strong> the VM's Input Policy is still DROP.</li>
+<li><strong>A device shows "no address":</strong> it has no DHCP lease yet; it keeps asking and picks one up without a reboot once DHCP answers.</li>
+</ul>
+</main>
+</body>
+</html>

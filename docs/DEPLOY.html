@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploying iotsim on Proxmox</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="deploying-iotsim-on-proxmox">Deploying iotsim on Proxmox</h1>
+<p>There are two ways to get an iotsim device onto Proxmox. Both give the same installed system.</p>
+<ul>
+<li><strong>Template (qcow2):</strong> import <code>iotsim-&lt;version&gt;.qcow2</code> once, turn it into a template, then clone as many devices as you need. Fastest for a fleet.</li>
+<li><strong>Install ISO:</strong> boot a new, empty VM from <code>iotsim-&lt;version&gt;.iso</code>. It installs itself onto the VM's disk with no questions, then reboots into iotsim.</li>
+</ul>
+<p>Both files are in the release, together with <code>SHA256SUMS</code>. Check a file after copying it: <code>sha256sum -c SHA256SUMS</code>.</p>
+<p>Two illustrated step-by-step guides follow one real deployment from start to a running stock fleet: <a href="DEPLOY-TERMINAL.html"><code>DEPLOY-TERMINAL.html</code></a> from a terminal over SSH (Path 1 with the Orchestrator), and <a href="DEPLOY-WEB.html"><code>DEPLOY-WEB.html</code></a> with only the Proxmox web interface (Path 3 below). This page is the reference behind them.</p>
+<p>The steps below use placeholders: <code>&lt;node&gt;</code> is the Proxmox host, <code>&lt;storage&gt;</code> the storage for VM disks, <code>&lt;iso-storage&gt;</code> a storage that holds ISO images, <code>&lt;bridge&gt;</code> the Linux bridge the devices join, <code>&lt;vmid&gt;</code> a free VM ID, <code>&lt;version&gt;</code> the version in the release files' names. The image is meant for Proxmox VE 9 with lvm-thin storage and a Linux bridge.</p>
+<h2 id="recommended-vm-settings">Recommended VM settings</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CPU</td>
+<td>1 vCPU</td>
+</tr>
+<tr class="even">
+<td>Memory</td>
+<td>256 MB (it also runs in 128 MB, with little to spare)</td>
+</tr>
+<tr class="odd">
+<td>Disk</td>
+<td>1 GB for the ISO path; the template disk is 512 MB (about 100 MB is used)</td>
+</tr>
+<tr class="even">
+<td>Disk bus</td>
+<td>VirtIO SCSI single (default), VirtIO Block or SATA all work</td>
+</tr>
+<tr class="odd">
+<td>Network</td>
+<td>one VirtIO NIC on <code>&lt;bridge&gt;</code>; the device asks for an address over DHCP</td>
+</tr>
+<tr class="even">
+<td>Time</td>
+<td>each device sets its clock with NTP from <code>pool.ntp.org</code> (UDP 123); it runs normally if that is blocked</td>
+</tr>
+<tr class="odd">
+<td>QEMU Guest Agent</td>
+<td><strong>enabled</strong> (Proxmox then shows the device's IP address and shuts it down cleanly)</td>
+</tr>
+<tr class="even">
+<td>Serial port</td>
+<td><code>serial0: socket</code> is optional; it gives a second console (xterm.js)</td>
+</tr>
+<tr class="odd">
+<td>Display</td>
+<td>default</td>
+</tr>
+<tr class="even">
+<td>USB tablet (pointer)</td>
+<td><strong>off</strong>: <code>--tablet 0</code>, or in the web interface the VM's Options → Use tablet for pointer → No. Proxmox adds one to every VM for the mouse in its graphical console; a device has a text console and no use for it, and an idle device VM takes less than half the processor time without it. Set it on the template and every clone has it; on VMs that exist already, set it on each (<code>qm set &lt;vmid&gt; --tablet 0</code>) and stop and start them</td>
+</tr>
+<tr class="odd">
+<td>BIOS</td>
+<td>SeaBIOS (default)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="path-1-template-and-clones">Path 1: template and clones</h2>
+<p>Run these on the Proxmox host.</p>
+<ol type="1">
+<li><p>Copy the image there:</p>
+<pre><code>scp iotsim-&lt;version&gt;.qcow2 root@&lt;node&gt;:/var/tmp/</code></pre></li>
+<li><p>Create an empty VM with the settings above:</p>
+<pre><code>qm create &lt;vmid&gt; --name iotsim-template --ostype l26 \
+  --cores 1 --memory 256 \
+  --net0 virtio,bridge=&lt;bridge&gt; \
+  --scsihw virtio-scsi-single \
+  --serial0 socket --agent enabled=1 --tablet 0</code></pre></li>
+<li><p>Import the image as its disk and boot from it. <code>qm importdisk</code> ends by printing the name of the new volume (for example <code>unused0: successfully imported disk '&lt;storage&gt;:vm-&lt;vmid&gt;-disk-0'</code>); use that exact name in the second command:</p>
+<pre><code>qm importdisk &lt;vmid&gt; /var/tmp/iotsim-&lt;version&gt;.qcow2 &lt;storage&gt;
+qm set &lt;vmid&gt; --scsi0 &lt;volume name printed above&gt; --boot order=scsi0</code></pre></li>
+<li><p>Turn it into a template. <strong>Do not start it first</strong> if you want clean clones (see "Cloning" below). A started template gives every clone the same web certificate, and the Orchestrator, which recognises a device by its certificate, would then treat them as one device; re-provisioning a clone does not renew its certificate:</p>
+<pre><code>qm template &lt;vmid&gt;</code></pre></li>
+<li><p>Clone a device from it and start it:</p>
+<pre><code>qm clone &lt;vmid&gt; &lt;new-vmid&gt; --name iotsim-01 --full
+qm start &lt;new-vmid&gt;</code></pre>
+<p>On first boot each clone makes its own machine-id and SSH host keys, gets an address over DHCP, and shows its console menu.</p></li>
+</ol>
+<h2 id="path-2-install-iso">Path 2: install ISO</h2>
+<ol type="1">
+<li><p>Upload <code>iotsim-&lt;version&gt;.iso</code> to <code>&lt;iso-storage&gt;</code> (web UI: the storage's "ISO Images" page, "Upload").</p></li>
+<li><p>Create a VM with an empty 1 GB disk and the ISO in its CD drive. Put the disk first in the boot order: an empty disk cannot boot, so the VM falls through to the ISO; after the install, it boots the disk.</p>
+<pre><code>qm create &lt;vmid&gt; --name iotsim-01 --ostype l26 \
+  --cores 1 --memory 256 \
+  --net0 virtio,bridge=&lt;bridge&gt; \
+  --scsihw virtio-scsi-single --scsi0 &lt;storage&gt;:1 \
+  --ide2 &lt;iso-storage&gt;:iso/iotsim-&lt;version&gt;.iso,media=cdrom \
+  --boot &#39;order=scsi0;ide2&#39; \
+  --serial0 socket --agent enabled=1 --tablet 0
+qm start &lt;vmid&gt;</code></pre></li>
+<li><p>Watch the console. The installer writes iotsim to the first non-removable disk, grows it to fill the disk, prints <code>Install complete — remove the ISO; rebooting in 10 s</code> and reboots. Then remove the ISO:</p>
+<pre><code>qm set &lt;vmid&gt; --ide2 none,media=cdrom</code></pre></li>
+</ol>
+<p><strong>The installer protects disks that already hold data.</strong> If the disk has a partition table, a filesystem, or anything else written near its start or end, the installer stops and shows <code>Disk /dev/sda contains data. Type ERASE to continue:</code>. Type <code>ERASE</code> (capitals) to overwrite it; anything else powers the VM off with nothing written. A blank disk never asks. A disk the installer cannot read or measure, or one under 4 MiB, counts as holding data, so it asks too. With no disk at all it stops and tells you to add one. Only the first non-removable disk is ever written.</p>
+<h2 id="path-3-the-template-from-the-install-iso-in-the-nodes-shell">Path 3: the template from the install ISO, in the node's Shell</h2>
+<p>The install ISO carries the same disk image as the qcow2, compressed, as <code>/iotsim.img.gz</code>. So one uploaded file is enough for a template: upload the ISO to ISO Images (as in Path 2), then, in the node's Shell in the web interface, mount it, unpack the image and import it. The commands, with template 799, pool <code>IoT-OT</code>, storage <code>local-lvm</code> and bridge <code>vmbr0</code> (change them to yours):</p>
+<pre><code>V=&lt;version&gt;
+sha256sum /var/lib/vz/template/iso/iotsim-$V.iso
+mkdir -p /mnt/iotsim-iso
+mount -o loop,ro /var/lib/vz/template/iso/iotsim-$V.iso /mnt/iotsim-iso
+gunzip -c /mnt/iotsim-iso/iotsim.img.gz &gt; /var/tmp/iotsim-$V.raw
+umount /mnt/iotsim-iso &amp;&amp; rmdir /mnt/iotsim-iso
+qm create 799 --name iotsim-template --ostype l26 --cores 1 --memory 256 --net0 virtio,bridge=vmbr0 --scsihw virtio-scsi-single --serial0 socket --agent enabled=1 --tablet 0 --pool IoT-OT --description &quot;iotsim image $V&quot;
+qm importdisk 799 /var/tmp/iotsim-$V.raw local-lvm
+qm set 799 --scsi0 local-lvm:vm-799-disk-0 --boot order=scsi0
+qm template 799
+rm /var/tmp/iotsim-$V.raw</code></pre>
+<p>Compare the <code>sha256sum</code> output with the ISO's line in <code>SHA256SUMS</code>. The unpacked image is the 512 MiB disk (536870912 bytes). As in Path 1, do not start the template. The web guide, <a href="DEPLOY-WEB.html"><code>DEPLOY-WEB.html</code></a>, shows every step with a screenshot, including the Orchestrator VM cloned from this template.</p>
+<h2 id="consoles-ssh-and-the-root-password">Consoles, SSH and the root password</h2>
+<ul>
+<li>The console (Proxmox "Console", and the serial console if you added one) shows the iotsim menu. There is no login prompt and no way to a shell from it.</li>
+<li><strong>There is no root password until you set one</strong> (console menu: "Change root password", or the web UI). Until then the root account is locked.</li>
+<li><strong>SSH is off</strong> until you turn it on (console menu: "SSH access", or the web UI). When it is on, root logs in with the root password.</li>
+<li>A root password can only be set on a running device. So choose one:
+<ul>
+<li><strong>Clean clones (recommended):</strong> never start the template; set the root password on each clone that needs SSH.</li>
+<li><strong>One shared password:</strong> start the template's source VM once, set the root password, shut it down from the console, then convert it to a template. That VM has now booted, so every clone carries its identity: run <strong>Re-provision</strong> on each clone and give it its own name (see "Cloning").</li>
+</ul></li>
+</ul>
+<h2 id="cloning">Cloning</h2>
+<ul>
+<li><strong>Shut the source VM down before cloning it.</strong> A clone of a running VM can come up with a damaged disk.</li>
+<li>A template that has <strong>never been started</strong> gives clean clones: each one generates its own identity (machine-id, SSH host keys, device name from its own MAC address, TLS certificate) on first boot.</li>
+<li>A clone of a VM that <strong>was already started or set up</strong> carries that VM's identity (machine-id, SSH host keys, device name, web UI certificate and admin login). Open the clone's web UI and use <strong>Re-provision</strong>: it makes a new machine-id and new SSH host keys and runs web setup again. Give the clone its own name there. (The web UI's HTTPS certificate is also created on first start; if its files are ever missing or damaged, for example after a hard power-off, the device makes a new one by itself.)</li>
+<li>Proxmox gives every clone its own MAC address; the device does not change it.</li>
+</ul>
+<h2 id="first-setup">First setup</h2>
+<p>Open <code>http://&lt;device-ip&gt;/</code> (the address is shown on its console) in a browser. Use plain <code>http://</code>: the device also answers on HTTPS (port 443), but with a self-signed certificate that browsers warn about. The Orchestrator's pages and its links to devices use <code>http://</code> too. The setup wizard asks for a device name, a role (client or server; "Orchestrator" makes the management VM, see below) and an admin password. The role chosen there applies at once. A role changed later, in Settings or from the console menu, is saved and takes effect after a reboot; the dashboard shows the running role and the pending one until then. A device that is not set up starts no protocol traffic for its first two minutes (the wizard counts it down); it starts at once when it is set up, and by itself with the default settings when the two minutes are over. Devices of the same build on one segment find each other over mDNS with no configuration. A client's "my server" address (Settings) also joins its fleet, which reaches a server on another segment; a device not yet set up already runs as a client and can be tagged.</p>
+<p>Until setup is done, whoever reaches the web UI first sets the admin password, so set devices up soon after they start, or keep them on a trusted segment until then.</p>
+<h2 id="deploying-the-orchestrator">Deploying the Orchestrator</h2>
+<p>The Orchestrator is an optional management VM: one sign-in that shows every device, sets every device setting, draws the live map and keeps a log. It is not a separate download. It is the same image, set up in a third role. Devices work exactly the same without one.</p>
+<ol type="1">
+<li><p><strong>Deploy one more VM</strong> from the template (or the ISO), with the same settings as a device. 256 MB is enough.</p></li>
+<li><p><strong>Pick the orchestrator role</strong> in the setup wizard (name, role "Orchestrator", admin password). The wizard then says the role takes effect after a reboot and offers <strong>Reboot now</strong>; press it, and the page reloads as the Orchestrator's sign-in page once the node is back (about a minute). After the reboot its address opens the Orchestrator page; its own settings (name, network, password) are under "This Orchestrator's settings". Wherever a change takes effect only after a reboot (a role or persona change; on an Orchestrator also its name and fleet tag, which it advertises), the message after saving offers <strong>Reboot now</strong> in the same way.</p></li>
+<li><p><strong>Point the devices at it.</strong> Either:</p>
+<ul>
+<li>type the Orchestrator's address into each device: setup wizard ("Orchestrator address"), Settings, or the console menu. This is the way that always works, also across subnets and under strict per-device isolation; or</li>
+<li>leave the address empty: devices on the same network segment find the Orchestrator over mDNS by themselves.</li>
+</ul>
+<p>A device then reports to the Orchestrator every 10 s and appears on the Fleet tab.</p></li>
+<li><p><strong>Adopt devices that are already set up.</strong> Their lines say "not managed". Open the zone's view (a zone's entry in the list beside the Fleet tab), where the second line of each device has its other actions, press <strong>Adopt</strong> and type that device's admin password once. The Orchestrator signs in to the device, gives it a key of its own, and records the device's certificate. The password is not kept. From then on the Orchestrator can tag, clear and change that device's settings.</p></li>
+<li><p><strong>Set up new devices from the Fleet tab.</strong> A device that has not been through the wizard shows as "not set up" ("Not set up yet." on its second line, in its zone's view; "not set up, no traffic yet" while its two-minute wait runs). Press <strong>Set up</strong> there, fill in name, tag, role, my server and the admin password twice, or tick <strong>Use this Orchestrator's admin password</strong>: the device then gets the Orchestrator's own password hash (no password is typed or sent; the hash travels in the report reply like any other setup), and changing the password later on either one does not change the other. The setup is sent with each report until the device reports itself set up (the device says "Setup queued" until then); one not taken within an hour is dropped together with its key, and the device is plain "not set up" again. Whichever comes first wins: the wizard on the device or the Orchestrator's setup. <strong>Set up</strong> also puts the device under this Orchestrator in the same step: once it is set up it is simply "managed", with no Adopt needed. <strong>Adopt</strong> (step 4) is only for devices that were set up some other way.</p></li>
+<li><p><strong>Reboot, role and persona.</strong> A role or persona changed from the Orchestrator's Settings is saved on the device and takes effect after a reboot: the device's second line says "server after reboot" (or "type … after reboot"), the result line offers <strong>Reboot now</strong>, and each device's second line has a <strong>Reboot</strong> button (click twice), as does the bar for selected devices (it reads "N selected"). A reboot returns the device to baseline.</p></li>
+</ol>
+<p>Good to know:</p>
+<ul>
+<li>Each device has its own key, and the Orchestrator sends a device's key only to the certificate it recorded when that device was adopted. If a device's certificate changes (for example it was rebuilt), it is marked "Certificate changed"; if it no longer accepts its key, "Key not accepted". A re-provisioned device shows as new again. In each case press <strong>Forget</strong>, then adopt it again (or press <strong>Set up</strong> for a device that shows as new). Nothing is dropped automatically.</li>
+<li>A device's Settings shows "Managed by an Orchestrator" and a <strong>Release</strong> button, which takes the key away again.</li>
+<li>If the Orchestrator finds its device records (<code>orchpins</code>) or its Proxmox file (<code>orchpve</code>) unreadable at start-up, it sets the file aside as <code>&lt;name&gt;.bad-&lt;time&gt;</code>, starts without it and says so on its page; adopt the devices (or enter the Proxmox connection) again.</li>
+<li>The Orchestrator never tags anything on its own. It keeps the device list, the log and the charts in memory only: after it restarts, devices re-appear within 10 s and stay adopted (the adoptions are kept on its disk), but the log and charts start empty.</li>
+</ul>
+<h3 id="deploying-devices-from-the-orchestrator-through-proxmox">Deploying devices from the Orchestrator through Proxmox</h3>
+<p>With an API token for your Proxmox VE host, the Orchestrator can clone more devices from the template you imported (Path 1 above) and set them up by itself. Everything is on its <strong>Proxmox</strong> tab; the page <code>/proxmox-help</code> on the Orchestrator walks through making the token (a pool, a role with the eleven privileges the Orchestrator uses, a user, a token with privilege separation and its permissions), in the web interface and as <code>pveum</code> commands. The role must be granted on every bridge a device may be put on, however many the host has: the privilege <code>SDN.Use</code> on each <code>/sdn/zones/localnetwork/&lt;bridge&gt;</code>. A zone deployed to a bridge without it fails with a permission error.</p>
+<p>The token's rights apply to every VM in that pool, not only the ones the Orchestrator creates: it could also stop, remove or change the network of any VM in the pool, and run commands as root inside it through the guest agent. Use a pool that holds only simulator VMs. The token cannot reach VMs in other pools, other storage, the host's own settings, or users and permissions.</p>
+<p>The tab shows one section at a time and lists them beside the content (in a strip on a phone): Connection, Target, Deploy a zone, Deploy stock fleet and Simulator VMs. The host's health and a "Room for N more devices" line sit above them. A bare Proxmox tab opens Connection until a host is saved and trusted, then Target until a target is saved, then Simulator VMs.</p>
+<ol type="1">
+<li><p><strong>Connection.</strong> Enter the host (name or address; port 8006 unless you add another), the token ID (<code>user@realm!token</code>) and its secret, and Save. The secret is kept only on the Orchestrator (file <code>orchpve</code>, mode 0600) and is never shown again: the field then says "saved".</p></li>
+<li><p><strong>Test connection, then trust the certificate.</strong> The first test only makes a TLS connection, without sending the token, and shows the host certificate's SHA-256 fingerprint. Compare it with the host's own, in a shell on the host:</p>
+<pre><code>openssl x509 -noout -fingerprint -sha256 -in /etc/pve/local/pve-ssl.pem</code></pre>
+<p>Only if they are the same, press <strong>Trust this certificate</strong>. From then on the token is sent only to a host presenting that certificate; another certificate is refused with nothing sent. Changing the host address clears the trust and the saved secret: enter the secret again for the new host.</p></li>
+<li><p><strong>Target.</strong> Choose the node, template, storage and pool from the lists the host offers, and the VMIDs the Orchestrator may use (at most 200 IDs).</p></li>
+<li><p><strong>Limits.</strong> The line under the health strip says how many more devices fit ("Room for N more devices") and which limit decides it; <strong>Details</strong> shows each limit and <strong>Check again</strong> reads them anew. The limits are: the node's available memory less 1 GiB, divided by the template's memory; the storage's free space divided by the template's disk size; the free VMIDs in the range; and 32 per deploy. A deploy over these is refused by the Orchestrator itself.</p></li>
+<li><p><strong>Deploy a zone.</strong> Enter the zone (three letters or digits), the server (<strong>a new server</strong> of a device type, <strong>an existing server</strong> at an address, or <strong>none</strong>: the clients find a server themselves), how many clients (default 2; 0 with a new server deploys the server only) and their device type, the bridge (<code>vmbr0</code> when the host has it), optionally a <strong>VLAN tag</strong> (1 to 4094, set on the network card of every VM of the zone; empty sets none, and the bridge must be VLAN aware for a tag to work), the admin password (twice, or <strong>Use this Orchestrator's admin password</strong>, as for <strong>Set up</strong> on the Fleet tab) and the <strong>Orchestrator address for new devices</strong> (filled in with the address your browser uses for the Orchestrator). The form shows how many more devices fit and refuses more. With a new server the Orchestrator:</p>
+<ol type="1">
+<li>creates and starts the server VM;</li>
+<li>waits until that server has reported, been set up, and its report shows its address (about 30 s; it gives up after 3 minutes, says why, and creates no clients);</li>
+<li>creates the client VMs one after another, each set up as a client in the zone with <strong>its server set to that address</strong>.</li>
+</ol>
+<p>All devices of a fleet must run the same version of the image: a client of a newer version is not heard by a server of an older one (its Heartbeat row counts errors and the server leaves it out of relay and clear-all), so deploy onto an existing server's address only when that server runs the same version.</p>
+<p>"An existing server" and "none" skip the first two steps. Each device shows its type's Purdue level as its label. A zone that already has a server deployed from here is refused a second new server: add clients to it with "an existing server". For each VM the Orchestrator makes a linked clone of the template into the pool (a full copy if the storage cannot do linked clones), names it after the device it becomes (<code>iotsim-</code>, then the type's name prefix, the zone and the last four hex digits of its MAC address, lower case: <code>iotsim-plc-plt-7380</code>; a generic device has no prefix of its own: <code>iotsim-plt-7380</code>), puts it on the bridge (with the zone's VLAN tag, if one was entered, and with a MAC address that starts with the type's prefix, three random bytes after it, unique among the MACs of the QEMU VMs the API token can see, and within the job; the generic type has no prefix and gets Proxmox's own, <code>BC:24:11</code>), reads its MAC address back from Proxmox, starts it, and then asks the VM's QEMU guest agent to set the Orchestrator address on the device. That runs, inside the VM, the same call the console menu's "Orchestrator address" makes:</p>
+<pre><code>wget -q -O /dev/null --post-data addr=&lt;address&gt; http://127.0.0.1/api/orchestrator</code></pre>
+<p>You can run the same command yourself as root at a device's console. When each device first reports in, its setup carries the device type: it takes the type's name prefix and protocols at once and its HTTP headers after its next reboot. To give an existing device a type's MAC, deploy a new one instead: the Settings tab offers <strong>Deploy a new …</strong> when a type is saved on a device whose MAC does not match. An accepted deploy opens Simulator VMs, where its progress is shown. Both device-type lists, here and wherever a type is chosen, show the types in three groups, 14 OT and building types, 10 healthcare types and 10 automotive types, with the generic type first. <strong>How long it takes:</strong> allow about 30 seconds per device, servers first, then their clients; the OT and building fleet at its default (16 VMs) takes a little over 6 minutes.</p></li>
+<li><p><strong>Deploy stock fleet.</strong> Eleven ready-made zones in three groups, deployed one after another, each exactly as a zone above with a new server. The buttons <strong>OT and building</strong>, <strong>Healthcare</strong>, <strong>Automotive</strong> and <strong>All</strong> tick a group (or all) at once; the ticks stay free to change.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Zone</th>
+<th>Name</th>
+<th>Server</th>
+<th>Clients</th>
+<th>Default number of clients</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>OT and building</strong> (ticked when the form opens)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>OPS</code></td>
+<td>Operations</td>
+<td>Historian</td>
+<td>Sensor gateway</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td><code>PLC</code></td>
+<td>Control</td>
+<td>HMI panel</td>
+<td>PLC</td>
+<td>4</td>
+</tr>
+<tr class="even">
+<td><code>CAM</code></td>
+<td>Video</td>
+<td>Video recorder</td>
+<td>IP camera</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td><code>ACC</code></td>
+<td>Access</td>
+<td>Access controller</td>
+<td>Badge reader</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td><code>ITN</code></td>
+<td>IT</td>
+<td>Print server</td>
+<td>Printer</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td><strong>Healthcare</strong> (not ticked)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>ICU</code></td>
+<td>Patient monitoring</td>
+<td>Central monitoring station</td>
+<td>Patient monitor, and 1 Ventilator</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td><code>RAD</code></td>
+<td>Imaging</td>
+<td>Imaging archive (PACS)</td>
+<td>Ultrasound, and 1 CT / MR scanner</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td><code>MED</code></td>
+<td>Medication and lab</td>
+<td>Clinical gateway</td>
+<td>Infusion pump, and 1 Lab analyzer and 1 Medication cabinet</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td><strong>Automotive</strong> (not ticked)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class="even">
+<td><code>BIW</code></td>
+<td>Body shop</td>
+<td>PLC</td>
+<td>Robot controller, and 1 Weld controller and 1 Press</td>
+<td>3</td>
+</tr>
+<tr class="odd">
+<td><code>MCH</code></td>
+<td>Machining</td>
+<td>DNC server</td>
+<td>CNC machine</td>
+<td>3</td>
+</tr>
+<tr class="even">
+<td><code>ASY</code></td>
+<td>Final assembly</td>
+<td>Line server</td>
+<td>Tightening controller, and 1 Vision sensor, 1 Label printer and 2 AGVs</td>
+<td>2</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tick the zones you want and set each zone's <strong>number of clients</strong> (1 to 32, the defaults above; the extra clients of other types in a healthcare or automotive zone are fixed and come after the number set). The form shows the total (at the defaults, the five OT and building zones are 16 VMs, 5 servers and 11 clients, and about 4.0 GiB of memory; the three healthcare zones are 15 VMs and the three automotive zones 17 VMs) against the room on the host; if it does not fit it says by how much and deploys nothing until you untick zones or lower the count. Stopped VMs use no memory, so stopping some makes room.</p></li>
+<li><p><strong>Progress.</strong> While a deploy or a remove runs, a panel at the top of Simulator VMs, above the list, shows one bar for the whole job (<code>7 of 16 set up</code> and the time elapsed), one line per zone (<code>Zone CAM: server set up, 1 of 3 clients set up</code>), and each VM's stage in its row: cloning, starting, waiting for first report, setting up, set up. Done means set up, not merely started. The panel comes back after a page reload; every deploy and remove control is off while a job runs, until it is finished: every VM set up or failed, or stopped on a failure, or 3 minutes after its last VM was started (the panel then says how many are still waiting). A failure stops the job, says which VM and why, and leaves what was created in the list, where it can be removed. The job lives in the Orchestrator's memory: after an Orchestrator restart it is not resumed, VMs caught mid-way are marked failed with the reason, and you remove the half-built zone or deploy the rest with "an existing server".</p></li>
+<li><p><strong>Simulator VMs.</strong> Every VM in the pool is listed, grouped by zone (for a VM deployed from here, the zone it was deployed into; for any other VM, the zone of the Fleet device with its MAC; VMs with none last). <strong>Changing a device's zone on the Settings tab does not move its VM to another zone group, and Remove zone goes by the group.</strong> Each row shows its VMID, name, running or stopped, and the device's name, type and address. A VM deployed from this Orchestrator is marked as such, with its role, MAC, bridge and set-up status: cloning, starting, waiting for first report, setting up, set up (only once the device reports itself set up), did not report (no report, or the setup not taken, within 1 hour), or failed with the reason. A VMID used again replaces its old row. When a deployed VM's MAC first reports in as a new device with its certificate, the Orchestrator queues its setup (role, tag, my server, admin password) exactly as <strong>Set up</strong> on the Fleet tab does; the device takes it with its next report. The admin password is kept only as a bcrypt hash until then, and survives an Orchestrator restart. If the guest agent step fails the VM keeps running and its row says "started; could not set the Orchestrator address — set it at the VM's console". On a shared segment the device finds the Orchestrator over mDNS anyway. Addresses come from DHCP, and a device gives its address back when it is shut down cleanly, so a server that is stopped and started can come back at another one. The Orchestrator then points the clients deployed with that server (a new server in the same deploy) at its new address by itself: once the server reports from the new address and a client reports still holding the address the Orchestrator gave it, it changes that client's <strong>My server</strong> through the client's own settings (its pinned certificate and key, as the Settings tab does). The client sends to the new address from its next round; no reboot. Each change is one event of kind <code>PVE</code> in the Orchestrator's Log ("<client>: My server changed from <old> to <new>; its server <server> came back at a new address"); a change that fails is logged once and tried again every 30 s. It does not change a client whose server address was typed at deploy ("an existing server", which may be a server somewhere else on purpose), one whose My server was changed by hand since, or one it does not manage. Those rows say "pinned to <old address>; its server is now at <new
+address>"; fix them in the <strong>My server</strong> field of the Settings tab. A row the Orchestrator is about to change, or is retrying, adds "this Orchestrator is changing it".</p></li>
+</ol>
+<p><strong>Start, Stop, Remove.</strong> Start and Stop work on any VM in the pool except the Orchestrator's own VM (the one with a network card whose MAC is one of the Orchestrator's own) and templates; Stop is a clean shutdown that Proxmox forces after 30 s. Remove (it asks first) stops and deletes a VM and forgets its device, and is refused unless the VM is one this Orchestrator deployed and its MAC on the host is still the one recorded then. The Orchestrator checks these rules itself on every action, runs one Proxmox job at a time (a deploy, a remove or an action), and does nothing without a pool configured. Remove any other VM in Proxmox (Shutdown, then More → Remove), then <strong>Forget</strong> it on the Fleet tab.</p>
+<p><strong>Stop all, Start all.</strong> To keep a staged fleet quiet until a demo, <strong>Stop all</strong> at the top of Simulator VMs shuts down every running VM in the pool except the Orchestrator's own VM and templates: the same clean shutdown as Stop, four VMs at a time, with the progress panel. It asks first. The devices release their DHCP addresses and, while stopped, send no traffic and use no CPU or memory on the host; the Orchestrator keeps running. <strong>Start all</strong> starts every stopped VM in the pool with the same exceptions, four at a time so a small host is not hit by every boot at once; it does not ask. Each device comes back in baseline, with relay off and empty counters and logs, within a minute or two. Every device gives its address back at Stop all, and servers often come back at another one. The Orchestrator points the clients deployed with a moved server at its new address by itself as they report again (see the deploy steps above), each change an event of kind <code>PVE</code> in its Log; the Stop all question says so. <strong>After a Start all, look down the list for clients still marked "pinned to …; its server is now at …"</strong>: those are the ones it leaves to you (pinned by hand, or to an address typed at deploy), to correct on the Settings tab. A VM that fails to stop or start is listed in the panel with the reason, and the job goes on. Each job writes an event of kind <code>PVE</code> ("Proxmox job" in the Log's kind filter) to the Orchestrator's Log when it starts and when it ends (with the counts stopped or started, and failed). The buttons are off while another Proxmox job runs and when there is nothing to stop or start.</p>
+<p><strong>Set VLAN tag in Proxmox.</strong> To move devices that are already deployed onto another VLAN, open <strong>Set VLAN tag in Proxmox</strong> above the list in Simulator VMs, choose a zone or one VM, enter the <strong>VLAN tag</strong> (1 to 4094; empty removes the tag) and press <strong>Set VLAN tag in Proxmox</strong>. It asks first. This is a setting of the VM's network card in Proxmox, not of the device: a device has no VLAN setting and does not know which VLAN it is on. For each chosen VM the Orchestrator changes only the tag of its network card on the host (the card's model, MAC address, bridge and every other option stay), then shuts a running VM down cleanly and starts it again so that its device asks for an address on the new network; a stopped VM is only changed, not started. A zone means every VM of that zone in the pool, four at a time, with the progress panel; the same exceptions as Start and Stop apply (never the Orchestrator's own VM, a template or a VM outside the pool). A VM that already has the tag is left as it is. Nothing ever sets a tag unless you ask: the stock fleet is deployed with none. <strong>The VLAN must already exist on the bridge (a VLAN aware bridge) and on the network behind it: the Orchestrator does not create it. After the move the devices are on another network: the Orchestrator keeps seeing them only if there is a route both ways between it and them.</strong> A server usually comes back at another address; clients deployed with it are pointed at the new one as for Start all. A restarted VM whose device was reporting before the change and has not reported two minutes after its restart is named in the result: "no report since the change: check that VLAN 909 exists on the bridge and behind it, and that there is a route to this Orchestrator". The line goes when the device reports.</p>
+<p><strong>Update Proxmox notes.</strong> The button above the list writes one line into the Notes of each VM in Proxmox (the VM's Summary page shows them): <code>Web page:</code> with a link to the device's web page and the device's name, so that the page is one click away in the Proxmox interface. It runs as one job over every VM in the pool that is not a template. A VM gets the line when the address of its device is known from the device's reports (matched by MAC address, as the list does); the Orchestrator's own VM gets the address in your browser's address bar. A VM whose address is not known is left as it is and counted in the result ("3 updated, 2 without a known address"). Everything else in the notes is kept (the template's "iotsim image" line, and anything you wrote yourself); pressing the button again replaces the Orchestrator's line, it is never added twice. Nothing updates the notes by itself: press it again after addresses have changed. Proxmox asks for the privilege <code>VM.Config.Options</code> to change a VM's notes. A role made from an earlier version of these instructions lacks it, and the result then says "the role lacks VM.Config.Options: add it to the role iotsim-orch (see Proxmox help)": tick it on the role in Datacenter, Permissions, Roles, or run <code>pveum role modify iotsim-orch --append --privs VM.Config.Options</code> on the host.</p>
+<p><strong>Remove zone, Remove everything deployed here.</strong> <strong>Remove zone</strong> on a zone's heading in Simulator VMs removes that zone's VMs deployed from this Orchestrator; <strong>Remove everything deployed here</strong>, at the top, removes every VM in its deployed list. Both ask first, listing the VMIDs and device names, then do what Remove does for each VM in turn, with the progress panel. The same rules apply to each: this Orchestrator's own VM, templates and VMs it did not deploy are never touched. A VM a rule refuses is listed in the panel with the reason and the job goes on to the next; so is a VM that was stopped and then could not be deleted (it is left stopped). A VM that is not in the pool on the host is dropped from the list instead (see below). If the Orchestrator cannot read the pool, the job stops and drops nothing. Any other failure stops the job.</p>
+<p><strong>Drop from list.</strong> A VM deployed from here that is not in pool X on the host shows <strong>Drop from list</strong>: the Orchestrator forgets the device and drops the row here, and changes nothing on the host. The token cannot tell a VM deleted in Proxmox from one moved out of the pool, so the Orchestrator never says a VM is gone; if it still exists outside the pool it is not touched. "Not in the pool" is a positive answer only: the token must still hold VM.Audit and Pool.Audit on the pool and the pool's member list must be readable; otherwise Drop is not offered and is refused ("the token can no longer read pool X, so the Orchestrator cannot tell which VMs are in it"). Drop is also refused while the VMID is in the pool (use Remove).</p>
+<p><strong>Health.</strong> Once the host is trusted and a node chosen, a strip at the top of the Fleet and Proxmox tabs shows the node's CPU, memory, the VM storage (the deploy target) and the host's root disk (on the Proxmox tab the "Room for N more devices" line is part of it), each with a bar (green under 60 %, yellow 60–75, orange 75–90, red 90 and over), every 10 s while the tab is visible, and an <strong>Open Proxmox</strong> link. A value the token cannot read shows n/a.</p>
+<p><strong>Zscaler API credentials.</strong> The Orchestrator's Settings tab has a panel, <strong>Zscaler API</strong>, that keeps the credentials of an API client of a Zscaler tenant: the vanity domain (the name in <code>https://&lt;name&gt;.zslogin.net</code>), the client ID, the client secret and the API base address (<code>https://api.zsapi.net</code> unless you enter another). They are kept on the Orchestrator, with the Proxmox settings and the same way as the Proxmox token secret, behind the admin sign-in, and are never sent to a device. The client secret cannot be read back: the page shows only "(saved)" or "(not set)". <strong>Test</strong> asks the tenant's sign-in host for a token. Signed in, it reads the Zero Trust Branch device list with that token and says how many devices it lists and how many are active (it reads at most 10 pages of 100; past that the active count is "at least"). If the list cannot be read it still says "signed in", with the reason the list could not be read. Not signed in, it gives the HTTP status and the host's error. <strong>Clear</strong> removes all four. Nothing else uses them yet.</p>
+<h2 id="two-deployment-shapes">Two deployment shapes</h2>
+<p>Each fleet tag is a <strong>zone</strong>; every path the controller allows between zones, or from a zone to the outside, is a <strong>conduit</strong> (the Help page on any device, <code>/help</code>, has the glossary). There are two ways to lay zones out on one Proxmox host, and <strong>the simulator works the same in both</strong>: the devices, the Orchestrator and the demo do not change. What changes is the networking on the Proxmox host.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>Shape A: controller on the same host</th>
+<th>Shape B: controller is a separate appliance</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Controller</td>
+<td>a VM on the same Proxmox host as the devices</td>
+<td>its own box (or another host), wired to the Proxmox host</td>
+</tr>
+<tr class="even">
+<td>Zones</td>
+<td>internal Linux bridges with no physical port (<code>&lt;zone-bridge-1&gt;</code>, <code>&lt;zone-bridge-2&gt;</code>, ...); the controller VM has a NIC on each and routes between them</td>
+<td>one bridge per zone, each on a physical port or a VLAN on a trunk (<code>&lt;nic&gt;.&lt;vlan&gt;</code>) that reaches the appliance</td>
+</tr>
+<tr class="odd">
+<td>Conduits</td>
+<td>the controller VM's rules between its NICs</td>
+<td>the appliance's rules between its ports or VLANs</td>
+</tr>
+<tr class="even">
+<td>Host it needs</td>
+<td>room for the controller VM as well: it takes its own share of cores and memory (plan on about 8 GB and 4 vCPUs)</td>
+<td>it runs only the devices and the Orchestrator</td>
+</tr>
+<tr class="odd">
+<td>Devices on a 4-core / 16 GB host, 256 MB each (estimates)</td>
+<td>about 15: memory is the limit, the controller VM takes about half</td>
+<td>about 35 to 45; memory is the limit</td>
+</tr>
+<tr class="even">
+<td>Networking to do on the host</td>
+<td>little: internal bridges</td>
+<td>more, and it depends on your network</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Shape B is more work, and that work is yours.</strong> With the controller outside the host, each zone has to reach it: a physical port or a VLAN per zone, and the cabling, addressing and routing that go with it on the controller's side. That design follows from your network, not from the simulator, so this reference does not prescribe one: work it out for your environment and set Proxmox up to match.</p>
+<p>A running device uses about 190 MB of the host's memory, about 1 % of one processor core and about 110 MB of disk as a linked clone; the Orchestrator's Proxmox tab reads the real limits from the host before it deploys.</p>
+<p>In both shapes the devices are the same: put each device on its zone's bridge, give it that zone's fleet tag ("Zone (fleet tag)" in Settings, or the Orchestrator's Deploy a zone and Set up), and set "my server" and the Orchestrator address by IP if mDNS does not cross the controller. Optionally give each device a Purdue level (a label only; not set reads as the device type's level, or for the generic type 2 on a server and 1 on a client). The Orchestrator, if used, sits in a zone of its own with a conduit to every device on TCP 443 and from every device on TCP 80 (table below).</p>
+<h3 id="the-orchestrator-and-devices-on-another-network">The Orchestrator and devices on another network</h3>
+<p>The Orchestrator never searches for devices. It knows the devices that report to it.</p>
+<ul>
+<li><strong>On the same network segment (one VLAN, one broadcast domain) nothing needs setting.</strong> A device without an Orchestrator address asks on its own segment (mDNS), finds the Orchestrator and reports to it.</li>
+<li><strong>On another segment a device must be told the Orchestrator's address:</strong> in the setup wizard, in Settings, or at its console before setup. mDNS does not cross a router or a controller.</li>
+<li><strong>The address alone is not enough: both directions need a route.</strong> The device reports to the Orchestrator (TCP 80), and the Orchestrator answers and manages the device (TCP 443). If the device's network is behind a controller, the network the Orchestrator is on must know that the controller is the way to it: usually a static route on that network's router, with the controller's outside address as the next hop. Without it the reports arrive and the answers are lost, and the device logs "Orchestrator not answering" although the Orchestrator is up.</li>
+<li>A device that was set up on its own, not by the Orchestrator, shows there as not managed until it is adopted with its admin password, once.</li>
+<li><strong>The Orchestrator shares its device list</strong> (Settings, Device list; on by default). Each managed device gets the addresses of the other devices reporting to it with every report answer, and lists them in its fleet marked "via Orchestrator". Relay "Everywhere", TAG ALL, CLEAR ALL and the probe then reach devices on other segments. That traffic is routed through the controller, which sees it and can block it. Relay "My zone" is not changed by it. Turned off, the devices drop the list with their next report.</li>
+</ul>
+<p>An mDNS repeater between segments would let devices find the Orchestrator, and each other, without being told; it does not replace the route. It is not needed and has not been part of any deployment described here.</p>
+<h2 id="vlans-in-five-minutes">VLANs in five minutes</h2>
+<p>For readers who sell and secure networks but do not build them every day. The same text is on every device and on the Orchestrator, under Help, as <strong>VLAN 101</strong>. The gateway in this part is a Zscaler Zero Trust Branch (ZTB): the controller that sits between the device networks and everything else and enforces policy there. Any gateway or switch that knows the VLANs works the same way.</p>
+<p><strong>What a VLAN tag is.</strong> A number, 1 to 4094, written on each frame. It says which network the frame belongs to. With tags, several networks can share one cable or one virtual switch and still stay apart.</p>
+<p><strong>Who adds the tag: never the device.</strong> A simulator device, like most real IoT and OT devices, knows nothing about VLANs. It sends plain traffic. The port it is plugged into adds the tag on the way in and takes it off on the way out. In Proxmox that port is the VM's network card on a bridge, and the tag is the card's <strong>VLAN Tag</strong> field. It is a Proxmox setting, not a device setting. The device cannot see it or change it, and no page of the device shows it.</p>
+<p><strong>"VLAN aware" on a Proxmox bridge.</strong> One tick box on the bridge (the node, System, Network, the bridge, <strong>VLAN aware</strong>). The bridge then carries every VLAN, 2 to 4094 unless someone narrowed the list, and keeps them apart. Without the tick, a tag on a card does not work.</p>
+<p><strong>The main way to use it: one bridge, a trunk to the ZTB.</strong> Put all the devices on one VLAN-aware bridge and give each card the tag of its network. Put the ZTB's network card on the same bridge with <strong>no tag</strong>. A card with no tag on a VLAN-aware bridge is a trunk: it gets every VLAN, tags still on. The ZTB has an interface and an address range for each VLAN, hands out the addresses, and segments the traffic between the VLANs and inside them.</p>
+<pre><code>             +-----------------------------------------+
+             | Zero Trust Branch (ZTB)                 |
+             | its card on the bridge: no tag (trunk)  |
+             +--------------------+--------------------+
+                                  |  VLANs 10, 20 and 30, tags on
++---------------------------------+---------------------------------+
+|                       one VLAN-aware bridge                       |
++----------+----------------------+----------------------+----------+
+           | tag 10               | tag 20               | tag 30
+   +-------+-------+      +-------+-------+      +-------+-------+
+   |   5 devices   |      |   5 devices   |      |   5 devices   |
+   | plain traffic |      | plain traffic |      | plain traffic |
+   | card: VLAN 10 |      | card: VLAN 20 |      | card: VLAN 30 |
+   +---------------+      +---------------+      +---------------+</code></pre>
+<p>So fifteen devices on one bridge can sit in three VLANs, and the ZTB sees and controls everything between them. When the ZTB is a box outside the host, the bridge's physical port is the trunk instead, and the port at the other end of that cable must be a trunk too. The simpler alternative needs no tags at all: one bridge for each network, and the ZTB with one card on each (see "Two deployment shapes" above).</p>
+<p><strong>What must exist before a tag works.</strong></p>
+<ul>
+<li>The bridge is VLAN aware.</li>
+<li>The VLAN is defined on the ZTB (or the gateway or switch) behind the bridge, and something there hands out addresses for it.</li>
+<li>There is a route both ways between that network and the Orchestrator, if the Orchestrator is to keep managing the devices (see "The Orchestrator and devices on another network" above).</li>
+</ul>
+<p><strong>The usual mistakes, and how each one looks.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Mistake</th>
+<th>What you see</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A tag the ZTB does not know.</td>
+<td>The device gets no address and stops reporting to the Orchestrator.</td>
+</tr>
+<tr class="even">
+<td>The bridge is not VLAN aware.</td>
+<td>The same: no address, not reporting.</td>
+</tr>
+<tr class="odd">
+<td>A tag on the ZTB's own card on the bridge, so it is no longer a trunk.</td>
+<td>Only that one VLAN works. Devices in the others get no address.</td>
+</tr>
+<tr class="even">
+<td>No route back to the Orchestrator.</td>
+<td>The device has an address and sends its traffic, but the Orchestrator shows it as not reporting, or its buttons get no answer.</td>
+</tr>
+<tr class="odd">
+<td>Expecting discovery to cross VLANs.</td>
+<td>Devices find each other, and the Orchestrator, by multicast inside their own VLAN only. In another VLAN a device must be told the Orchestrator's address (and a client its server's). A deploy from the Proxmox tab does this for the devices it creates.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Relay and the probe across VLANs.</strong> Relay Everywhere, TAG ALL, CLEAR ALL and the probe reach devices in other VLANs when the devices are managed by an Orchestrator that shares its device list (Settings, Device list; on by default). That traffic goes through the ZTB, so the ZTB sees it and can block it. Relay My zone stays inside the zone: a client asks only its own server, a server only its own clients.</p>
+<p><strong>Where this product sets a tag.</strong> In two places on the Orchestrator's Proxmox tab: the VLAN field of <strong>Deploy a zone</strong>, and <strong>Set VLAN tag in Proxmox</strong> in the Simulator VMs list. Both only write the tag on the VM's network card in Proxmox. Neither creates a VLAN anywhere: not on the bridge, not on the ZTB, not on a switch. Deploy stock fleet sets no tag.</p>
+<p>On a hypervisor other than Proxmox the idea is the same and the words differ: <a href="OTHER-HYPERVISORS.html"><code>OTHER-HYPERVISORS.html</code></a>.</p>
+<h2 id="behind-a-controller-that-inspects-tls">Behind a controller that inspects TLS</h2>
+<p>A controller that inspects TLS opens the devices' HTTPS connections and presents a certificate of its own, signed by its own certificate authority. The devices do not know that authority, so every HTTPS fetch fails. The phone-home is the one you see first: in a device's <strong>External fetches</strong> list (and its Log, and the Orchestrator's Log) it reads</p>
+<pre><code>[HOME] https://&lt;vendor address&gt; failed: ... tls: failed to verify certificate: x509: certificate signed by unknown authority</code></pre>
+<p>The fix is to tell the devices to trust the controller's certificate authority. No certificate is built into the image: you add your own controller's.</p>
+<ol type="1">
+<li><strong>Download the root certificate</strong> from your controller's administration console (the certificate it signs inspected traffic with), as a PEM file: text that starts with <code>-----BEGIN CERTIFICATE-----</code>. An intermediate certificate works as well.</li>
+<li><strong>Upload it in the Orchestrator:</strong> open <strong>This Orchestrator's settings</strong>, then <strong>Certificate authorities</strong>, choose the file (or paste the text) and press <strong>Add certificates</strong>. The list shows each certificate's subject, expiry date and SHA-256 fingerprint, so you can check it is the one you meant. The Orchestrator sends the set to every device it manages at once and says how many took it; a device that did not answer, and any device adopted or set up later, is given the set when it next reports. Without an Orchestrator, add it on each device instead: <strong>Settings</strong>, <strong>Certificate authorities</strong>.</li>
+<li><strong>Check the phone-home:</strong> within five minutes the device's next phone-home in External fetches shows a status (200) instead of the error. No reboot is needed.</li>
+</ol>
+<p>What it does and does not do: the certificates are trusted <strong>in addition to</strong> the usual public authorities, and only for the device's own outbound web fetches (the phone-home, the second phone-home and the site lists). They change nothing about how the Orchestrator reaches its devices, nor about the pages the devices serve. At most 8 certificates, 64 KB together; each must be a certificate authority (a server certificate is refused). <strong>Remove</strong> takes one out again, on the Orchestrator for every managed device. While the Orchestrator holds a set, its managed devices carry that set and a change made on one device is replaced by it; with none on the Orchestrator, each device keeps its own. The set is saved and survives a reboot.</p>
+<h2 id="flows-to-allow-under-strict-per-device-isolation">Flows to allow under strict per-device isolation</h2>
+<p>With the controller isolating every device (for example a /32 lease per device), every flow passes the controller and mDNS does not cross it. Set the Orchestrator address and "my server" by IP, and allow these conduits:</p>
+<p>What each of these flows carries on the wire is in <a href="INTEROP-GUIDE.html"><code>INTEROP-GUIDE.html</code></a>; what a device type changes about a device, as a discovery or classification tool sees it, is in <a href="MIMICRY-GUIDE.html"><code>MIMICRY-GUIDE.html</code></a>.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>From</th>
+<th>To</th>
+<th>Conduit (port)</th>
+<th>What it is</th>
+<th>When it is blocked</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>device</td>
+<td>Orchestrator</td>
+<td>TCP 80</td>
+<td>report, every 10 s</td>
+<td>the device's row goes grey ("not reporting") and is dropped after 1 h; the device itself carries on normally</td>
+</tr>
+<tr class="even">
+<td>Orchestrator</td>
+<td>device</td>
+<td>TCP 443</td>
+<td>management (tag, clear, outbound mode, settings, adopt)</td>
+<td>the Orchestrator's buttons answer "no answer" for that device; the device carries on normally</td>
+</tr>
+<tr class="odd">
+<td>operator's browser</td>
+<td>Orchestrator</td>
+<td>TCP 80, 443</td>
+<td>the Orchestrator page</td>
+<td>no Orchestrator page</td>
+</tr>
+<tr class="even">
+<td>operator's browser</td>
+<td>device</td>
+<td>TCP 80, 443</td>
+<td>the device's own page</td>
+<td>no device page (the Orchestrator still works)</td>
+</tr>
+<tr class="odd">
+<td>client</td>
+<td>its server</td>
+<td>the thirteen protocol ports (TCP 21, 23, 104, 502, 1883, 2575, 3306, 8080; UDP 53, 123, 161, 514, 9999)</td>
+<td>simulated protocol traffic</td>
+<td>the client's counters show errors; nothing else changes</td>
+</tr>
+<tr class="even">
+<td>server</td>
+<td>its clients</td>
+<td>TCP 4545, 44818, 5000, 9100</td>
+<td>the four protocols the zone's server starts (Open Protocol, EtherNet/IP, MTConnect, Label Print); a client with one on listens on its port</td>
+<td>the server's counters for that row show errors; nothing else changes</td>
+</tr>
+<tr class="odd">
+<td>device</td>
+<td>device</td>
+<td>TCP 4450</td>
+<td>tag port: tag, clear, relay, tag-all</td>
+<td>relay and tag-all stop at the controller: this is the containment the demo shows. The Orchestrator's own tag and clear still work, because they use TCP 443</td>
+</tr>
+<tr class="even">
+<td>device</td>
+<td>fleet members</td>
+<td>TCP 4444</td>
+<td>closed-port probe at Suspect Activity</td>
+<td><strong>nothing to allow.</strong> Nothing listens on 4444; the probe exists to be refused or dropped, and seeing it blocked at the controller is the point. Refused shows as "refused", dropped as "no answer"</td>
+</tr>
+<tr class="odd">
+<td>device</td>
+<td>the Internet</td>
+<td>TCP 443</td>
+<td>phone-home to the vendor address (every outbound mode); a second phone-home address, if set, uses whatever scheme and port it names</td>
+<td>phone-home results show an error; nothing else changes</td>
+</tr>
+<tr class="even">
+<td>device</td>
+<td>the Internet</td>
+<td>TCP 80 (both lists hold <code>http://</code> addresses; another port only if an address names one)</td>
+<td>web fetches (mode 2 and up) and suspect-site fetches (mode 3, Suspect Activity)</td>
+<td>those fetch results show errors</td>
+</tr>
+<tr class="odd">
+<td>device</td>
+<td><code>pool.ntp.org</code></td>
+<td>UDP 123</td>
+<td>clock: the image runs the BusyBox <code>ntpd</code> against <code>pool.ntp.org</code></td>
+<td>the clock is not corrected and stays at what the VM got from the host at boot; everything else runs normally (HTTPS fetches fail only if that clock is far off)</td>
+</tr>
+<tr class="even">
+<td>device</td>
+<td>its DNS resolver (from DHCP or the static settings)</td>
+<td>UDP and TCP 53</td>
+<td>name lookups: the vendor address, every web and suspect-site fetch, <code>pool.ntp.org</code>, and an Orchestrator or "my server" address typed as a hostname</td>
+<td>phone-home and every fetch fail, the clock is not set, and hostname addresses do not resolve (addresses typed as IPs keep working)</td>
+</tr>
+<tr class="odd">
+<td>device</td>
+<td>DHCP server</td>
+<td>UDP 67/68</td>
+<td>address</td>
+<td>no address unless the device has a static one</td>
+</tr>
+<tr class="even">
+<td>device</td>
+<td>devices on its segment</td>
+<td>UDP 5353 (multicast)</td>
+<td>mDNS fleet discovery and finding the Orchestrator; on-segment only, so under per-device isolation it does not reach anyway</td>
+<td>devices do not see each other unless "my server" / the Orchestrator address is set by IP</td>
+</tr>
+<tr class="odd">
+<td>device</td>
+<td>hosts on its own /24</td>
+<td>TCP 22, 80, 139, 443, 445, 3389</td>
+<td>the "Reachable hosts" sweep (one connect per port, nothing sent; a full sweep of a /24 takes about 5 minutes, then the device pauses 15 minutes by default, 60 after 30 minutes without use; see Settings, Network)</td>
+<td>the Reachable hosts panel stays empty; nothing else changes</td>
+</tr>
+<tr class="even">
+<td>Orchestrator</td>
+<td>Proxmox host</td>
+<td>TCP 8006</td>
+<td>Proxmox deploy: test, limits, clone, start, guest agent; health; Start, Stop, Remove</td>
+<td>the Proxmox tab cannot reach the host; devices and the rest of the Orchestrator are unaffected</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two things to expect in that table. UDP 53 and UDP 123 appear twice: once as a client's exchange with its zone's server (the simulated DNS Lookup and NTP Sync), and once as a device's own lookups and clock going out to the resolver and the time source; the controller sees them as different flows. And a port scan of a simulated server will show Telnet and FTP open: that is the stand-in answering on the real port, not a shell or a file service.</p>
+<h2 id="updating">Updating</h2>
+<p>There is no in-place update. Take the new release, import it as a new template (or install it with the ISO), and replace the devices.</p>
+</main>
+</body>
+</html>

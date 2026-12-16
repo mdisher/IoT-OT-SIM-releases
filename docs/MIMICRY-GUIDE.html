@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mimicry guide: what a simulated device presents, and why</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="mimicry-guide-what-a-simulated-device-presents-and-why">Mimicry guide: what a simulated device presents, and why</h1>
+<p>Every iotsim device runs as one <strong>device type</strong> (also called a persona; the device's web UI shows it on its <strong>Mimicry</strong> page). A device type is a kind of equipment: a PLC, an IP camera, a printer, a building controller, a patient monitor, an infusion pump, a welding controller and so on. It exists so that discovery and classification tools on your network see a varied fleet, a fleet of devices that look like different kinds of equipment, rather than identical Linux VMs. There are thirty-four types in three groups: fourteen of OT and building equipment, ten of healthcare equipment and ten of automotive plant equipment.</p>
+<p>A device type is a set of labels and a few wire-level strings. It does not turn the device into a real PLC or camera. This page lists exactly what each type changes, what it does not change, and what that means for the tools you point at the fleet.</p>
+<h2 id="choosing-a-device-type">Choosing a device type</h2>
+<p>There are five places to choose a type:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Where</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>The device's setup wizard (first boot)</td>
+<td>The type chosen there runs in full at once, HTTP headers included.</td>
+</tr>
+<tr class="even">
+<td>The device's <strong>Settings</strong> (or its <strong>Mimicry</strong> page)</td>
+<td>Name prefix and protocol set change at once; the HTTP headers change after a reboot. The page says so and offers the reboot.</td>
+</tr>
+<tr class="odd">
+<td>The Orchestrator: <strong>Set up</strong> (the <strong>Set up and manage device</strong> form)</td>
+<td>Sets up a new device with the type; it runs in full at once, as with the wizard.</td>
+</tr>
+<tr class="even">
+<td>The Orchestrator: <strong>Settings</strong> for one or more managed devices</td>
+<td>As the device's own Settings: name and protocols at once, headers after a reboot ("after reboot" is shown until then).</td>
+</tr>
+<tr class="odd">
+<td>The Orchestrator: <strong>Proxmox</strong>, <strong>Deploy a zone</strong> or <strong>Deploy stock fleet</strong></td>
+<td>Creates new VMs with a server type and a client type per zone, and gives each new VM a MAC address with its type's prefix.</td>
+</tr>
+</tbody>
+</table></div>
+<p>What follows from choosing a type:</p>
+<ul>
+<li><strong>Name.</strong> A device name of the default form <code>&lt;prefix&gt;-&lt;zone&gt;-&lt;4 hex&gt;</code> (for example <code>PLC-A01-7380</code>) takes the new type's prefix. A name you typed yourself is kept. The hostname follows the same rule, in lower case.</li>
+<li><strong>Protocols.</strong> The set of simulated protocols that are on is reset to the type's default set. You can turn individual protocols on or off afterwards.</li>
+<li><strong>HTTP headers.</strong> The <code>Server</code> header and the outbound <code>User-Agent</code> change as described in the table below.</li>
+<li><strong>MAC address.</strong> The device never changes its own MAC address. Only a VM created by the Orchestrator's Proxmox tab gets the type's MAC prefix (the first three bytes; the last three are random and unique). A VM you clone by hand keeps the MAC the hypervisor gave it; you can set the first three bytes yourself in the VM's network device settings. The Mimicry page and the Orchestrator's fleet list show a quiet "MAC does not match type" note when the two differ.</li>
+<li><strong>Purdue level.</strong> The type supplies a default Purdue level label, used when none is set. It is a label only and changes nothing on the wire.</li>
+</ul>
+<p>The stock fleet is eleven zones in three groups. The five OT and building zones (sixteen devices) use these types: Operations (historian server, gateway client), Control (HMI server, four PLC clients), Video (video recorder server, three camera clients), Access (access controller server, two badge reader clients), IT (print server, one printer client). The three healthcare zones (fifteen devices) use these: Patient monitoring (central monitoring station server, three patient monitor clients and a ventilator), Imaging (imaging archive server, two ultrasound clients and a CT / MR scanner), Medication and lab (clinical gateway server, three infusion pump clients, a lab analyzer and a medication cabinet). The three automotive zones (seventeen devices) use these: Body shop (PLC server, three robot controller clients, a weld controller and a press), Machining (DNC server, three CNC machine clients) and Final assembly (line server, two tightening controller clients, a vision sensor, a label printer and two AGVs).</p>
+<h2 id="how-discovery-and-classification-tools-decide-what-a-device-is">How discovery and classification tools decide what a device is</h2>
+<p>Tools that build an inventory of IoT and OT devices generally combine several signals, some passive (seen on the wire) and some active (asked for). Roughly, from the first thing a tool sees to the things it uses to confirm:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Signal</th>
+<th>What a tool learns from it</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MAC address prefix (OUI)</td>
+<td>The registered manufacturer of the network interface. Often the first and strongest hint.</td>
+</tr>
+<tr class="even">
+<td>DHCP fingerprint</td>
+<td>The options a client asks for, its vendor class (option 60) and hostname (option 12) together identify device families before the device answers anything.</td>
+</tr>
+<tr class="odd">
+<td>HTTP <code>Server</code> header and <code>User-Agent</code></td>
+<td>The web server a device runs and the client software it uses for outbound requests.</td>
+</tr>
+<tr class="even">
+<td>TLS fingerprint</td>
+<td>The shape of a client's or server's TLS handshake identifies the software stack.</td>
+</tr>
+<tr class="odd">
+<td>Open ports and service banners</td>
+<td>Which ports answer, and the greeting each one sends (FTP, Telnet, SSH, web login page titles).</td>
+</tr>
+<tr class="even">
+<td>Protocols spoken and their destinations</td>
+<td>Industrial protocols (Modbus, S7, EtherNet/IP, BACnet and others) carry structured identity answers: vendor, model, firmware. Who a device talks to matters too.</td>
+</tr>
+<tr class="odd">
+<td>Service announcements</td>
+<td>mDNS, SSDP, WS-Discovery and vendor discovery protocols name the service and often the model.</td>
+</tr>
+<tr class="even">
+<td>SNMP system description</td>
+<td><code>sysDescr</code> and <code>sysObjectID</code> name the vendor and product when a tool polls SNMP.</td>
+</tr>
+<tr class="odd">
+<td>Behaviour over time</td>
+<td>Traffic volume, timing, peers and destinations build a profile a tool compares against what it expects of that class of device.</td>
+</tr>
+</tbody>
+</table></div>
+<p>No single signal decides. A tool usually weighs the strong ones (MAC prefix, structured protocol identity) first and uses the rest to confirm or break ties.</p>
+<h2 id="what-a-device-presents-today">What a device presents today</h2>
+<h3 id="signals">Signals</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Signal</th>
+<th>Today</th>
+<th>What exactly</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>MAC prefix</td>
+<td>Partly</td>
+<td>Each type except <code>generic</code> has a vendor MAC prefix (table below). Applied only to VMs created by the Orchestrator's Proxmox deploy.</td>
+</tr>
+<tr class="even">
+<td>DHCP hostname</td>
+<td>Partly</td>
+<td>The device sends its hostname in its DHCP request. A default-form hostname starts with the type's prefix, for example <code>plc-a01-7380</code>.</td>
+</tr>
+<tr class="odd">
+<td>DHCP vendor class and options</td>
+<td>No</td>
+<td>The stock Alpine Linux DHCP client and its default options, the same for every type.</td>
+</tr>
+<tr class="even">
+<td>HTTP <code>Server</code> header</td>
+<td>Yes</td>
+<td>The type's value, on every response of the device's web UI (TCP 80 and 443) and on the simulated HTTP REST reply (TCP 8080, server role).</td>
+</tr>
+<tr class="odd">
+<td>HTTP <code>User-Agent</code></td>
+<td>Yes</td>
+<td>The type's value, on phone-home, web and Suspect Activity fetches and on the simulated HTTP REST requests. Phone-home requests add the device name in brackets unless that is turned off in Settings.</td>
+</tr>
+<tr class="even">
+<td>TLS</td>
+<td>No</td>
+<td>The device's web UI on 443 uses a self-signed certificate and the Go standard TLS stack, the same for every type. Outbound HTTPS fetches use the same stack.</td>
+</tr>
+<tr class="odd">
+<td>Open ports</td>
+<td>Partly</td>
+<td>A server listens on the ports of the protocols its type has on (table below), except the four it starts itself; a client listens on those four when they are on, and on none of the others. Every device also has its web UI (80, 443) and the tag port.</td>
+</tr>
+<tr class="even">
+<td>Service banners</td>
+<td>Partly</td>
+<td>The simulated FTP and Telnet greetings are the type's own text, made to look like that kind of equipment (the zone's server is the one that greets); the generic type keeps a plain text naming the simulator. They were not checked against real units. The other protocols' greetings are the same for every type.</td>
+</tr>
+<tr class="odd">
+<td>Protocols spoken</td>
+<td>Partly</td>
+<td>The type chooses which of the seventeen simulated protocols are on. Fourteen are small real exchanges that a capture tool recognises under their own names (MTConnect, on TCP 5000, once the tool is told the port carries HTTP). Seven of the seventeen (Modbus Poll, DICOM Echo, HL7 Message, Open Protocol, EtherNet/IP, MTConnect, Label Print) are stand-ins for industrial and medical protocols, with the limits described under "What it does not do currently". EtherNet/IP carries an identity answer (vendor, device type, product name) that depends on the type.</td>
+</tr>
+<tr class="even">
+<td>Service announcements</td>
+<td>No</td>
+<td>Every device announces itself over mDNS as <code>_iotsim._tcp</code> with the same fields for every type (name, role, zone, state, version). No vendor-style service is announced.</td>
+</tr>
+<tr class="odd">
+<td>SNMP system description</td>
+<td>Partly</td>
+<td>The simulated SNMP Poll is a real SNMP v2c exchange on UDP 161. It answers the system description with a text made to look like the type's kind of equipment (the generic type, and the patient monitor, answer with their label), the uptime with the device's real uptime and the system name with the device's own name. The texts were not checked against real units.</td>
+</tr>
+<tr class="even">
+<td>Behaviour over time</td>
+<td>Partly</td>
+<td>Traffic follows the type's protocol set and the device's outbound mode; timing is the same for every type.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The device-type data also carries fields for mDNS services and extra listening ports. In the shipped types they are empty and the device does not use them; <code>/api/personas</code> reports them as empty.</p>
+<h3 id="the-seventeen-simulated-protocols">The seventeen simulated protocols</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Protocol</th>
+<th>Port (server side)</th>
+<th>Protocol</th>
+<th>Port (server side)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Telnet</td>
+<td>TCP 23</td>
+</tr>
+<tr class="even">
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>SQL Query</td>
+<td>TCP 3306</td>
+</tr>
+<tr class="odd">
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>MQTT Pub/Sub</td>
+<td>TCP 1883</td>
+</tr>
+<tr class="even">
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+</tr>
+<tr class="odd">
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>DICOM Echo</td>
+<td>TCP 104</td>
+</tr>
+<tr class="even">
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+</tr>
+<tr class="odd">
+<td>Modbus Poll</td>
+<td>TCP 502</td>
+<td>Open Protocol</td>
+<td>TCP 4545</td>
+</tr>
+<tr class="even">
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>MTConnect</td>
+<td>TCP 5000</td>
+</tr>
+<tr class="odd">
+<td>Label Print</td>
+<td>TCP 9100</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>For the first thirteen, clients send to their server on these ports and servers answer. The last four run the other way: the zone's server starts the exchange and a client that has the protocol on answers (the port in the table is the answering device's). The <a href="INTEROP-GUIDE.html">interoperability guide</a> describes each exchange.</p>
+<h3 id="the-device-types-that-ship">The device types that ship</h3>
+<p>Purdue level is the label used when none is set. <code>{version}</code> in a User-Agent is replaced by the build version. The lists in the product show the types in three groups, "OT and building", "Healthcare" and "Automotive"; any zone can hold any mix of them.</p>
+<p>OT and building group, with the generic type:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>id</th>
+<th>Label</th>
+<th>Name prefix</th>
+<th>Purdue</th>
+<th>Protocols on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>generic</code></td>
+<td>Generic IoT device</td>
+<td><code>iotsim</code></td>
+<td>server 2, client 1</td>
+<td>every protocol</td>
+</tr>
+<tr class="even">
+<td><code>plc</code></td>
+<td>PLC</td>
+<td><code>PLC</code></td>
+<td>1</td>
+<td>Heartbeat, SNMP Poll, NTP Sync, Syslog, Telnet, Modbus Poll, EtherNet/IP</td>
+</tr>
+<tr class="odd">
+<td><code>hmi</code></td>
+<td>HMI panel</td>
+<td><code>HMI</code></td>
+<td>2</td>
+<td>Heartbeat, HTTP REST, SQL Query, SNMP Poll, NTP Sync, Syslog, Telnet, Modbus Poll, EtherNet/IP</td>
+</tr>
+<tr class="even">
+<td><code>rtu</code></td>
+<td>RTU</td>
+<td><code>RTU</code></td>
+<td>1</td>
+<td>Heartbeat, SNMP Poll, NTP Sync, Telnet, Modbus Poll</td>
+</tr>
+<tr class="odd">
+<td><code>vfd</code></td>
+<td>Drive (VFD)</td>
+<td><code>VFD</code></td>
+<td>1</td>
+<td>Heartbeat, SNMP Poll, Telnet, Modbus Poll</td>
+</tr>
+<tr class="even">
+<td><code>gateway</code></td>
+<td>Sensor gateway</td>
+<td><code>GW</code></td>
+<td>2</td>
+<td>Heartbeat, MQTT Pub/Sub, HTTP REST, DNS Lookup, NTP Sync</td>
+</tr>
+<tr class="odd">
+<td><code>camera</code></td>
+<td>IP camera</td>
+<td><code>Camera</code></td>
+<td>4</td>
+<td>Heartbeat, HTTP REST, DNS Lookup, NTP Sync, FTP Transfer</td>
+</tr>
+<tr class="even">
+<td><code>printer</code></td>
+<td>Printer</td>
+<td><code>Printer</code></td>
+<td>4</td>
+<td>Heartbeat, SNMP Poll, HTTP REST, DNS Lookup</td>
+</tr>
+<tr class="odd">
+<td><code>badge</code></td>
+<td>Badge reader</td>
+<td><code>Badge</code></td>
+<td>4</td>
+<td>Heartbeat, HTTP REST, Syslog, NTP Sync</td>
+</tr>
+<tr class="even">
+<td><code>bms</code></td>
+<td>Building controller</td>
+<td><code>BMS</code></td>
+<td>2</td>
+<td>Heartbeat, HTTP REST, SNMP Poll, MQTT Pub/Sub, NTP Sync, Syslog</td>
+</tr>
+<tr class="odd">
+<td><code>historian</code></td>
+<td>Historian</td>
+<td><code>Historian</code></td>
+<td>3</td>
+<td>Heartbeat, SQL Query, HTTP REST, MQTT Pub/Sub, FTP Transfer, NTP Sync, Syslog, DNS Lookup</td>
+</tr>
+<tr class="even">
+<td><code>nvr</code></td>
+<td>Video recorder</td>
+<td><code>NVR</code></td>
+<td>4</td>
+<td>Heartbeat, HTTP REST, DNS Lookup, Syslog, NTP Sync, FTP Transfer</td>
+</tr>
+<tr class="odd">
+<td><code>access</code></td>
+<td>Access controller</td>
+<td><code>Access</code></td>
+<td>4</td>
+<td>Heartbeat, HTTP REST, Syslog, NTP Sync, SNMP Poll</td>
+</tr>
+<tr class="even">
+<td><code>printsrv</code></td>
+<td>Print server</td>
+<td><code>PrintSrv</code></td>
+<td>4</td>
+<td>Heartbeat, SNMP Poll, HTTP REST, DNS Lookup, Telnet, FTP Transfer</td>
+</tr>
+<tr class="odd">
+<td><code>scanner</code></td>
+<td>Barcode scanner</td>
+<td><code>Scanner</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, DNS Lookup, NTP Sync</td>
+</tr>
+</tbody>
+</table></div>
+<p>Healthcare group:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>id</th>
+<th>Label</th>
+<th>Name prefix</th>
+<th>Purdue</th>
+<th>Protocols on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>monitor</code></td>
+<td>Patient monitor</td>
+<td><code>Monitor</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, NTP Sync, Syslog, SNMP Poll, HL7 Message</td>
+</tr>
+<tr class="even">
+<td><code>pump</code></td>
+<td>Infusion pump</td>
+<td><code>Pump</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, DNS Lookup, NTP Sync, HL7 Message</td>
+</tr>
+<tr class="odd">
+<td><code>vent</code></td>
+<td>Ventilator</td>
+<td><code>Vent</code></td>
+<td>1</td>
+<td>Heartbeat, Syslog, NTP Sync, Telnet</td>
+</tr>
+<tr class="even">
+<td><code>imaging</code></td>
+<td>CT / MR scanner</td>
+<td><code>Imaging</code></td>
+<td>2</td>
+<td>Heartbeat, HTTP REST, FTP Transfer, DNS Lookup, NTP Sync, DICOM Echo</td>
+</tr>
+<tr class="odd">
+<td><code>ultrasound</code></td>
+<td>Ultrasound</td>
+<td><code>Ultrasound</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, FTP Transfer, DNS Lookup, DICOM Echo</td>
+</tr>
+<tr class="even">
+<td><code>analyzer</code></td>
+<td>Lab analyzer</td>
+<td><code>Analyzer</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, SQL Query, NTP Sync, Syslog, HL7 Message</td>
+</tr>
+<tr class="odd">
+<td><code>medcab</code></td>
+<td>Medication cabinet</td>
+<td><code>MedCab</code></td>
+<td>2</td>
+<td>Heartbeat, HTTP REST, SQL Query, DNS Lookup, NTP Sync, HL7 Message</td>
+</tr>
+<tr class="even">
+<td><code>central</code></td>
+<td>Central monitoring station</td>
+<td><code>Central</code></td>
+<td>2</td>
+<td>Heartbeat, HTTP REST, SQL Query, Syslog, NTP Sync, SNMP Poll, Telnet, HL7 Message</td>
+</tr>
+<tr class="odd">
+<td><code>pacs</code></td>
+<td>Imaging archive (PACS)</td>
+<td><code>PACS</code></td>
+<td>3</td>
+<td>Heartbeat, HTTP REST, SQL Query, FTP Transfer, DNS Lookup, NTP Sync, Syslog, DICOM Echo</td>
+</tr>
+<tr class="even">
+<td><code>clingw</code></td>
+<td>Clinical gateway</td>
+<td><code>ClinGW</code></td>
+<td>3</td>
+<td>Heartbeat, HTTP REST, MQTT Pub/Sub, SQL Query, Syslog, DNS Lookup, NTP Sync, HL7 Message</td>
+</tr>
+</tbody>
+</table></div>
+<p>Automotive group:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>id</th>
+<th>Label</th>
+<th>Name prefix</th>
+<th>Purdue</th>
+<th>Protocols on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>robot</code></td>
+<td>Robot controller</td>
+<td><code>Robot</code></td>
+<td>1</td>
+<td>Heartbeat, Syslog, NTP Sync, SNMP Poll, EtherNet/IP</td>
+</tr>
+<tr class="even">
+<td><code>weld</code></td>
+<td>Weld controller</td>
+<td><code>Weld</code></td>
+<td>1</td>
+<td>Heartbeat, Modbus Poll, NTP Sync, Syslog, EtherNet/IP</td>
+</tr>
+<tr class="odd">
+<td><code>press</code></td>
+<td>Press</td>
+<td><code>Press</code></td>
+<td>1</td>
+<td>Heartbeat, Modbus Poll, SNMP Poll, Syslog, NTP Sync</td>
+</tr>
+<tr class="even">
+<td><code>cnc</code></td>
+<td>CNC machine</td>
+<td><code>CNC</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, FTP Transfer, NTP Sync, MTConnect</td>
+</tr>
+<tr class="odd">
+<td><code>torque</code></td>
+<td>Tightening controller</td>
+<td><code>Torque</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, FTP Transfer, NTP Sync, Open Protocol</td>
+</tr>
+<tr class="even">
+<td><code>vision</code></td>
+<td>Vision sensor</td>
+<td><code>Vision</code></td>
+<td>1</td>
+<td>Heartbeat, Telnet, FTP Transfer, HTTP REST, EtherNet/IP</td>
+</tr>
+<tr class="odd">
+<td><code>agv</code></td>
+<td>AGV</td>
+<td><code>AGV</code></td>
+<td>1</td>
+<td>Heartbeat, MQTT Pub/Sub, HTTP REST, DNS Lookup</td>
+</tr>
+<tr class="even">
+<td><code>labelprt</code></td>
+<td>Label printer</td>
+<td><code>Label</code></td>
+<td>1</td>
+<td>Heartbeat, HTTP REST, SNMP Poll, FTP Transfer, Label Print</td>
+</tr>
+<tr class="odd">
+<td><code>dnc</code></td>
+<td>DNC server</td>
+<td><code>DNC</code></td>
+<td>3</td>
+<td>Heartbeat, FTP Transfer, HTTP REST, NTP Sync, SQL Query, Syslog, MTConnect</td>
+</tr>
+<tr class="even">
+<td><code>linesrv</code></td>
+<td>Line server</td>
+<td><code>Line</code></td>
+<td>3</td>
+<td>Heartbeat, HTTP REST, FTP Transfer, NTP Sync, Telnet, SNMP Poll, MQTT Pub/Sub, DNS Lookup, SQL Query, Syslog, Open Protocol, EtherNet/IP, Label Print</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two HTTP strings of each type:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>id</th>
+<th><code>Server</code> header</th>
+<th><code>User-Agent</code></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>generic</code></td>
+<td><code>iotsim</code></td>
+<td><code>iotsim/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>plc</code></td>
+<td><code>GoAhead-Webs</code></td>
+<td><code>PLC-Client/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>hmi</code></td>
+<td><code>Microsoft-WinCE/6.00</code></td>
+<td><code>HMI-Panel/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>rtu</code></td>
+<td><code>RTU-HTTPD/1.0</code></td>
+<td><code>RTU/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>vfd</code></td>
+<td><code>VFD-Web/1.2</code></td>
+<td><code>VFD/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>gateway</code></td>
+<td><code>lighttpd</code></td>
+<td><code>curl/7.88.1</code></td>
+</tr>
+<tr class="odd">
+<td><code>camera</code></td>
+<td><code>Boa/0.94.14rc21</code></td>
+<td><code>Camera/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>printer</code></td>
+<td><code>Virata-EmWeb/R6_2_1</code></td>
+<td><code>Printer/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>badge</code></td>
+<td><code>BadgeReader-HTTPD</code></td>
+<td><code>BadgeReader/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>bms</code></td>
+<td><code>BMS-WebServer/2.0</code></td>
+<td><code>BMS/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>historian</code></td>
+<td><code>Microsoft-IIS/10.0</code></td>
+<td><code>Historian/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>nvr</code></td>
+<td><code>App-webs/</code></td>
+<td><code>NVR/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>access</code></td>
+<td><code>AccessCtl-HTTPD</code></td>
+<td><code>AccessController/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>printsrv</code></td>
+<td><code>Allegro-Software-RomPager/5.40</code></td>
+<td><code>PrintSrv/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>scanner</code></td>
+<td><code>Scanner-HTTPD</code></td>
+<td><code>Scanner/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>monitor</code></td>
+<td><code>PatientMonitor-HTTPD</code></td>
+<td><code>PatientMonitor/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>pump</code></td>
+<td><code>Pump-WebServer/1.4</code></td>
+<td><code>InfusionPump/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>vent</code></td>
+<td><code>Ventilator-HTTPD</code></td>
+<td><code>Ventilator/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>imaging</code></td>
+<td><code>Microsoft-IIS/7.5</code></td>
+<td><code>Modality/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>ultrasound</code></td>
+<td><code>Apache/2.2.22 (Win32)</code></td>
+<td><code>Ultrasound/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>analyzer</code></td>
+<td><code>Analyzer-HTTPD/2.0</code></td>
+<td><code>LabAnalyzer/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>medcab</code></td>
+<td><code>Microsoft-IIS/8.5</code></td>
+<td><code>MedCabinet/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>central</code></td>
+<td><code>Microsoft-HTTPAPI/2.0</code></td>
+<td><code>CentralStation/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>pacs</code></td>
+<td><code>Apache-Coyote/1.1</code></td>
+<td><code>PACS/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>clingw</code></td>
+<td><code>nginx</code></td>
+<td><code>ClinicalGateway/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>robot</code></td>
+<td><code>R-30iB-HTTPD</code></td>
+<td><code>Robot/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>weld</code></td>
+<td><code>PSI-HTTPD/1.0</code></td>
+<td><code>WeldTimer/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>press</code></td>
+<td><code>S7-WebServer</code></td>
+<td><code>Press/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>cnc</code></td>
+<td><code>Microsoft-HTTPAPI/2.0</code></td>
+<td><code>CNC/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>torque</code></td>
+<td><code>Tightening-HTTPD/3.9</code></td>
+<td><code>TighteningController/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>vision</code></td>
+<td><code>Cognex-HTTPD</code></td>
+<td><code>VisionSensor/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>agv</code></td>
+<td><code>nginx</code></td>
+<td><code>AGV/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>labelprt</code></td>
+<td><code>LabelPrinter-HTTPD</code></td>
+<td><code>LabelPrinter/{version}</code></td>
+</tr>
+<tr class="even">
+<td><code>dnc</code></td>
+<td><code>Microsoft-IIS/10.0</code></td>
+<td><code>DNC/{version}</code></td>
+</tr>
+<tr class="odd">
+<td><code>linesrv</code></td>
+<td><code>Microsoft-IIS/10.0</code></td>
+<td><code>LineServer/{version}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>MAC prefixes are publicly registered IEEE OUIs of manufacturers of that kind of equipment:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>MAC prefix</th>
+<th>Registered to (IEEE)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>plc</code></td>
+<td><code>00:00:BC</code></td>
+<td>Rockwell Automation</td>
+</tr>
+<tr class="even">
+<td><code>hmi</code></td>
+<td><code>00:80:F4</code></td>
+<td>Telemecanique Electrique (Schneider Electric)</td>
+</tr>
+<tr class="odd">
+<td><code>rtu</code></td>
+<td><code>00:00:54</code></td>
+<td>Schneider Electric</td>
+</tr>
+<tr class="even">
+<td><code>vfd</code></td>
+<td><code>00:1B:1B</code></td>
+<td>Siemens AG</td>
+</tr>
+<tr class="odd">
+<td><code>gateway</code></td>
+<td><code>00:80:A3</code></td>
+<td>Lantronix</td>
+</tr>
+<tr class="even">
+<td><code>camera</code></td>
+<td><code>00:40:8C</code></td>
+<td>Axis Communications AB</td>
+</tr>
+<tr class="odd">
+<td><code>printer</code></td>
+<td><code>00:80:77</code></td>
+<td>Brother Industries, Ltd.</td>
+</tr>
+<tr class="even">
+<td><code>badge</code></td>
+<td><code>00:06:8E</code></td>
+<td>HID Corporation</td>
+</tr>
+<tr class="odd">
+<td><code>bms</code></td>
+<td><code>00:40:AE</code></td>
+<td>Delta Controls</td>
+</tr>
+<tr class="even">
+<td><code>historian</code></td>
+<td><code>00:14:22</code></td>
+<td>Dell Inc.</td>
+</tr>
+<tr class="odd">
+<td><code>nvr</code></td>
+<td><code>C0:56:E3</code></td>
+<td>Hangzhou Hikvision Digital Technology Co., Ltd.</td>
+</tr>
+<tr class="even">
+<td><code>access</code></td>
+<td><code>00:0F:E5</code></td>
+<td>Mercury Security</td>
+</tr>
+<tr class="odd">
+<td><code>printsrv</code></td>
+<td><code>00:04:00</code></td>
+<td>Lexmark</td>
+</tr>
+<tr class="even">
+<td><code>scanner</code></td>
+<td><code>00:A0:F8</code></td>
+<td>Zebra Technologies Inc</td>
+</tr>
+<tr class="odd">
+<td><code>monitor</code></td>
+<td><code>00:09:FB</code></td>
+<td>Philips Patient Monitoring</td>
+</tr>
+<tr class="even">
+<td><code>pump</code></td>
+<td><code>58:46:E1</code></td>
+<td>Baxter International Inc</td>
+</tr>
+<tr class="odd">
+<td><code>vent</code></td>
+<td><code>00:10:5D</code></td>
+<td>Draeger Medical</td>
+</tr>
+<tr class="even">
+<td><code>imaging</code></td>
+<td><code>44:4B:5D</code></td>
+<td>GE Healthcare</td>
+</tr>
+<tr class="odd">
+<td><code>ultrasound</code></td>
+<td><code>A0:F2:17</code></td>
+<td>GE Healthcare</td>
+</tr>
+<tr class="even">
+<td><code>analyzer</code></td>
+<td><code>00:06:6B</code></td>
+<td>Sysmex</td>
+</tr>
+<tr class="odd">
+<td><code>medcab</code></td>
+<td><code>9C:C8:AE</code></td>
+<td>Becton, Dickinson and Company</td>
+</tr>
+<tr class="even">
+<td><code>central</code></td>
+<td><code>00:09:5C</code></td>
+<td>Philips Medical Systems, Cardiac and Monitoring Systems</td>
+</tr>
+<tr class="odd">
+<td><code>pacs</code></td>
+<td><code>00:1D:4A</code></td>
+<td>Carestream Health, Inc.</td>
+</tr>
+<tr class="even">
+<td><code>clingw</code></td>
+<td><code>00:14:B8</code></td>
+<td>Hill-Rom</td>
+</tr>
+<tr class="odd">
+<td><code>robot</code></td>
+<td><code>00:E0:E4</code></td>
+<td>FANUC</td>
+</tr>
+<tr class="even">
+<td><code>weld</code></td>
+<td><code>00:0B:0F</code></td>
+<td>Bosch Rexroth</td>
+</tr>
+<tr class="odd">
+<td><code>press</code></td>
+<td><code>00:0E:8C</code></td>
+<td>Siemens</td>
+</tr>
+<tr class="even">
+<td><code>cnc</code></td>
+<td><code>00:1E:BF</code></td>
+<td>Haas Automation</td>
+</tr>
+<tr class="odd">
+<td><code>torque</code></td>
+<td><code>00:50:D6</code></td>
+<td>Atlas Copco</td>
+</tr>
+<tr class="even">
+<td><code>vision</code></td>
+<td><code>00:D0:24</code></td>
+<td>Cognex</td>
+</tr>
+<tr class="odd">
+<td><code>agv</code></td>
+<td><code>00:60:C8</code></td>
+<td>KUKA</td>
+</tr>
+<tr class="even">
+<td><code>labelprt</code></td>
+<td><code>00:19:98</code></td>
+<td>SATO</td>
+</tr>
+<tr class="odd">
+<td><code>dnc</code></td>
+<td><code>00:D0:C9</code></td>
+<td>Advantech</td>
+</tr>
+<tr class="even">
+<td><code>linesrv</code></td>
+<td><code>00:01:05</code></td>
+<td>Beckhoff</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="the-automotive-types">The automotive types</h3>
+<p>Ten types of automotive plant equipment: eight devices at the machine (robot controller, weld controller, press, CNC machine, tightening controller, vision sensor, AGV, label printer) and two servers (the DNC server and the line server). The ready-made automotive fleet pairs them in three zones: a body shop with a PLC as its server, machining with the DNC server, and final assembly with the line server. A server type has on every protocol its ready-made clients send it, and a zone's server starts the four protocols that run from the server to its clients (Open Protocol, EtherNet/IP, MTConnect, Label Print).</p>
+<p>What they do today is what every type does: a name prefix, a default set of the simulated protocols, a MAC prefix (on VMs the Orchestrator deploys), the HTTP <code>Server</code> header and <code>User-Agent</code>, made-up readings (tightening torque, spindle speed, weld current, battery level and so on), a Purdue level label, a greeting on FTP, Telnet and SNMP, and an icon. On EtherNet/IP a type answers with the vendor number, device type and product name of its kind of equipment, so an inventory tool reads a maker and a model. The greetings and identities are made to look like the kind of equipment named; they were not checked against real units, and nothing else about a device changes.</p>
+<h3 id="the-healthcare-types">The healthcare types</h3>
+<p>Ten types of healthcare equipment: seven devices (patient monitor, infusion pump, ventilator, CT / MR scanner, ultrasound, lab analyzer, medication cabinet) and three servers they talk to (central monitoring station, imaging archive, clinical gateway). Which server a device goes with is a suggestion for a zone, not a rule: monitors and ventilators with the central station, scanners and ultrasound with the imaging archive, pumps, analyzers and cabinets with the clinical gateway.</p>
+<p>What they do today is what every type does: a name prefix, a default set of the simulated protocols, a MAC prefix (on VMs the Orchestrator deploys), the HTTP <code>Server</code> header and <code>User-Agent</code>, the made-up readings it sends, a Purdue level label and an icon. Nothing else about a device changes.</p>
+<ul>
+<li>The <code>Server</code> and <code>User-Agent</code> values are made up, in the manner of such equipment (embedded web servers, old Windows consoles). None is taken from a real product, and no brand appears in a type's name or headers.</li>
+<li>The MAC prefixes belong to makers of medical equipment, looked up in the IEEE registry. For the three servers this is a liberty: in a hospital they run on ordinary server hardware and would carry that maker's prefix. A medical maker's prefix is used so that the demo shows them as medical.</li>
+<li>The Purdue level reads as how far the device is from the bedside: 1 at the bedside, 2 a console or station, 3 a departmental server. It is a label only.</li>
+</ul>
+<p>What they speak: the imaging archive, the CT / MR scanner and the ultrasound send a DICOM Echo (an "are you there" of the Verification class, one echo and a release); the clinical gateway, the central station, the lab analyzer, the infusion pump, the medication cabinet and the patient monitor send an HL7 Message (an equipment status, or from the patient monitor its vital signs as bare measurements, marked as training data in the standard's own field). Both are small stand-ins: no image can be offered, nothing is kept, and the server does not acknowledge an HL7 message that carries any segment other than the four the simulator itself sends. A tool that waits for a full DICOM or HL7 conversation will not find one. The healthcare types send made-up readings, the patient monitor's vital signs included, and nothing that says whose: no name, patient or record number, bed or room, date of birth, drug, dose, order, diagnosis or lab result, in any protocol.</p>
+<p><strong><code>generic</code></strong> is the neutral default: every protocol on, the simulator's own <code>iotsim</code> headers, and no MAC prefix, so it keeps whatever MAC address the hypervisor assigns. Its Purdue level follows its role: 2 for a server, 1 for a client.</p>
+<h2 id="what-it-does-not-do-currently">What it does not do currently</h2>
+<p>Said plainly, so you know what you have:</p>
+<ul>
+<li><strong>No real services behind the ports.</strong> A capture shows DNS, NTP, SNMP, HTTP, Telnet, FTP, MQTT, MySQL, Syslog and the rest under their own names, on their own ports. Each is a stand-in with a fixed exchange: no database, no shell, no files, no broker that passes anything on. A port scan of a simulated server shows Telnet and FTP open.</li>
+<li><strong>Seven stand-ins for industrial and medical protocols, with limits.</strong> Modbus Poll reads four holding registers made fresh from the device's readings; nothing can be written, and every other function gets Modbus's "illegal function" reply. It asks the other way round from a plant: in a plant the HMI asks the PLC, here the client asks its zone's server. DICOM Echo is one echo of the Verification class and a release, with no image. HL7 Message is one message, acknowledged and kept nowhere. None is a full implementation, and none of those three answers identity queries in the protocol. Open Protocol, MTConnect and Label Print are of the same kind (a fixed exchange that the zone's server starts, with made-up values), and EtherNet/IP answers only the one identity question.</li>
+<li><strong>The other industrial protocols are not there.</strong> There is no S7, BACnet, DNP3, OPC UA or PROFINET. EtherNet/IP is only the identity question ("who are you"), with no session and no tag. No real service is behind any port, and no maker's device is imitated completely.</li>
+<li><strong>No vendor DHCP fingerprint.</strong> No vendor class, client identifier or option list is set per type. Every device's DHCP request looks the same apart from its hostname.</li>
+<li><strong>No TLS imitation.</strong> Neither the web UI on 443 nor outbound HTTPS imitates a device's TLS handshake or certificate.</li>
+<li><strong>No vendor service announcements.</strong> No mDNS, SSDP, WS-Discovery or vendor discovery service is announced per type. The fleet's own mDNS announcement is the same for every type and names the simulator.</li>
+<li><strong>No vendor banners or web pages beyond a greeting.</strong> The FTP and Telnet greetings and the SNMP description are text made to look like the type's kind of equipment, not checked against real units; the other protocols' greetings are the same for every type. The web UI on 80 and 443 is the simulator's own management pages for every type; only its <code>Server</code> header changes.</li>
+<li><strong>No specific product is impersonated.</strong> The types are generic kinds of equipment ("PLC", "IP camera"). The <code>Server</code> headers are strings of the kind such equipment sends, and the MAC prefixes belong to real manufacturers, but no model's pages, banners, firmware strings or behaviour are reproduced.</li>
+<li><strong>Headers are narrow.</strong> The type's <code>Server</code> header appears only on the device's web UI and on the simulated HTTP REST reply. Its <code>User-Agent</code> appears only on phone-home, web and Suspect Activity fetches and on the simulated HTTP REST requests.</li>
+<li><strong>The device does not set its own MAC.</strong> A type's MAC prefix reaches the wire only when the Orchestrator's Proxmox deploy created the VM, or when you set it on the VM yourself.</li>
+<li><strong>No layer 2 identity.</strong> No CDP, LLDP or other layer 2 announcements.</li>
+<li><strong>Timing is not per type.</strong> Every type uses the same schedule for each protocol.</li>
+<li><strong>SSH is off.</strong> The image includes an SSH server, but it is off until you turn it on.</li>
+</ul>
+<h2 id="where-this-may-go">Where this may go</h2>
+<p><em>This section describes a possible direction. It is not part of this release and not a commitment.</em></p>
+<p>The natural next step is closer imitation of specific device families, covering more of the signals in the table above: a DHCP fingerprint and vendor class to match the type, TLS behaviour, vendor-style service announcements, banners and web login pages of the kind such devices show, and the identity exchange of more of the industrial protocols. Which of these comes first would be driven by what discovery and classification tools actually key on in practice, not by completeness.</p>
+<h2 id="what-this-means-for-your-tooling">What this means for your tooling</h2>
+<ul>
+<li><strong>What varies across the fleet today:</strong> MAC prefix (on Orchestrator-deployed VMs), hostname and device name, HTTP <code>Server</code> header, outbound <code>User-Agent</code>, which simulated protocol ports a server listens on, and which protocols each device sends. Expect a tool that weighs MAC prefix and HTTP headers to see different kinds of device.</li>
+<li><strong>What is the same everywhere:</strong> DHCP options other than hostname, TLS, mDNS announcement, the other protocols' banners and the web UI pages. Expect a tool that relies on those to see one kind of Linux device.</li>
+<li><strong>Deploy through the Orchestrator</strong> if you want MAC prefixes to match the types. The stock fleet does this for you; see the <a href="DEPLOY.html">deployment reference</a>.</li>
+<li><strong>Reboot after changing a type</strong> on a device that is already set up, so that its HTTP headers match the new type.</li>
+<li><strong>See a device's current identity</strong> on its <strong>Mimicry</strong> page (<code>http://&lt;device-ip&gt;/mimicry</code>): the type running, its name prefix, protocols, <code>Server</code> header, <code>User-Agent</code>, banners (the type's FTP and Telnet greeting), extra ports (none), web UI ports and MAC prefix, with the "MAC does not match type" note when relevant. The same data is available without logging in as JSON from <code>http://&lt;device-ip&gt;/api/personas</code>: <code>active</code> is the type the device is running, and <code>personas</code> lists every type with all its fields. The type saved in Settings (which may wait for a reboot) is the <code>persona</code> field of <code>/api/status</code>.</li>
+</ul>
+<p>For running the demo itself, see the <a href="DEMO.html">demo script</a> and the <a href="GETTING-STARTED.html">getting-started guide</a>.</p>
+</main>
+</body>
+</html>
