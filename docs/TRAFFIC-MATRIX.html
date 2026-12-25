@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic matrix: who talks what to whom</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+  main img { max-width: 100%; height: auto; }
+  main p:has(> img) { max-width: none; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="traffic-matrix-who-talks-what-to-whom">Traffic matrix: who talks what to whom</h1>
+<p>This page lists every flow the simulated devices make on the network, with its source, its destination, its transport and its port. A controller policy can be written from it. The tables are generated from the product's own protocol table, device type table and ready-made fleets, so they match the release they came with.</p>
+<h2 id="how-to-read-this">How to read this</h2>
+<ul>
+<li>A <strong>zone</strong> is one <strong>server</strong> and its <strong>clients</strong>. The devices of a zone share a three-letter zone tag.</li>
+<li>Most protocols run <strong>client to server</strong>: the client opens the connection (or sends the datagram) to its zone's server.</li>
+<li>4 protocols run <strong>server to client</strong>: Open Protocol (TCP 4545), EtherNet/IP (TCP 44818), MTConnect (TCP 5000), Label Print (TCP 9100). The server opens the connection to a client. It asks only a client that has listed that port in its Heartbeat, so the client has to run the protocol too.</li>
+<li>A row below exists only when the protocol is on in the client type and in its zone's server type.</li>
+<li>Each protocol has its own interval, from 60 s to 300 s (see the protocol table). Each exchange is small and uses one connection or one datagram. The first runs of the protocols are staggered over the first four minutes after a device starts.</li>
+<li>A client finds its server from its "my server" setting; if that is empty, it uses the discovered server with the lowest address.</li>
+<li>The ready-made fleets set the numbers of clients per zone shown below. An operator can change them, and can switch any protocol on or off for a device.</li>
+</ul>
+<h2 id="protocols">Protocols</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Every</th>
+<th>Who opens it</th>
+<th>To whom</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>60 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>120 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="odd">
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>180 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>150 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="odd">
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>300 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>200 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="odd">
+<td>Telnet</td>
+<td>TCP 23</td>
+<td>150 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>SQL Query</td>
+<td>TCP 3306</td>
+<td>180 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="odd">
+<td>MQTT Pub/Sub</td>
+<td>TCP 1883</td>
+<td>120 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>240 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="odd">
+<td>DICOM Echo</td>
+<td>TCP 104</td>
+<td>240 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+<td>180 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="odd">
+<td>Modbus Poll</td>
+<td>TCP 502</td>
+<td>60 s</td>
+<td>Client</td>
+<td>Its zone's server</td>
+</tr>
+<tr class="even">
+<td>Open Protocol</td>
+<td>TCP 4545</td>
+<td>60 s</td>
+<td>Server</td>
+<td>A client that listed the port in its Heartbeat</td>
+</tr>
+<tr class="odd">
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>60 s</td>
+<td>Server</td>
+<td>A client that listed the port in its Heartbeat</td>
+</tr>
+<tr class="even">
+<td>MTConnect</td>
+<td>TCP 5000</td>
+<td>60 s</td>
+<td>Server</td>
+<td>A client that listed the port in its Heartbeat</td>
+</tr>
+<tr class="odd">
+<td>Label Print</td>
+<td>TCP 9100</td>
+<td>60 s</td>
+<td>Server</td>
+<td>A client that listed the port in its Heartbeat</td>
+</tr>
+</tbody>
+</table></div>
+<p>Heartbeat is a UDP exchange: the client sends a short text line and the server answers it. Besides being traffic of its own, it tells the server that the client exists, and which of the 4 server-to-client ports the client answers on.</p>
+<h2 id="operations-and-building-fleet">Operations and building fleet</h2>
+<h3 id="zone-ops-operations">Zone OPS: Operations</h3>
+<p>Server: Historian (Purdue level 3). Clients: 1 x Sensor gateway (Purdue level 2).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sensor gateway (client)</td>
+<td>Historian (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Sensor gateway (client)</td>
+<td>Historian (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Sensor gateway (client)</td>
+<td>Historian (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Sensor gateway (client)</td>
+<td>Historian (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Sensor gateway (client)</td>
+<td>Historian (server)</td>
+<td>MQTT Pub/Sub</td>
+<td>TCP 1883</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-plc-control">Zone PLC: Control</h3>
+<p>Server: HMI panel (Purdue level 2). Clients: 4 x PLC (Purdue level 1).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>PLC (client)</td>
+<td>HMI panel (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>PLC (client)</td>
+<td>HMI panel (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>PLC (client)</td>
+<td>HMI panel (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>PLC (client)</td>
+<td>HMI panel (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>PLC (client)</td>
+<td>HMI panel (server)</td>
+<td>Telnet</td>
+<td>TCP 23</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>PLC (client)</td>
+<td>HMI panel (server)</td>
+<td>Modbus Poll</td>
+<td>TCP 502</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>HMI panel (server)</td>
+<td>PLC (client)</td>
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>Server opens the connection to the client</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-cam-video">Zone CAM: Video</h3>
+<p>Server: Video recorder (Purdue level 4). Clients: 3 x IP camera (Purdue level 4).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>IP camera (client)</td>
+<td>Video recorder (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>IP camera (client)</td>
+<td>Video recorder (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>IP camera (client)</td>
+<td>Video recorder (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>IP camera (client)</td>
+<td>Video recorder (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>IP camera (client)</td>
+<td>Video recorder (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-acc-access">Zone ACC: Access</h3>
+<p>Server: Access controller (Purdue level 4). Clients: 2 x Badge reader (Purdue level 4).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Badge reader (client)</td>
+<td>Access controller (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Badge reader (client)</td>
+<td>Access controller (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Badge reader (client)</td>
+<td>Access controller (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Badge reader (client)</td>
+<td>Access controller (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-itn-it">Zone ITN: IT</h3>
+<p>Server: Print server (Purdue level 4). Clients: 1 x Printer (Purdue level 4).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Printer (client)</td>
+<td>Print server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Printer (client)</td>
+<td>Print server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Printer (client)</td>
+<td>Print server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Printer (client)</td>
+<td>Print server (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="healthcare-fleet">Healthcare fleet</h2>
+<h3 id="zone-icu-patient-monitoring">Zone ICU: Patient monitoring</h3>
+<p>Server: Central monitoring station (Purdue level 2). Clients: 3 x Patient monitor (Purdue level 1), 1 x Ventilator (Purdue level 1).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Patient monitor (client)</td>
+<td>Central monitoring station (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Patient monitor (client)</td>
+<td>Central monitoring station (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Patient monitor (client)</td>
+<td>Central monitoring station (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Patient monitor (client)</td>
+<td>Central monitoring station (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Patient monitor (client)</td>
+<td>Central monitoring station (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Patient monitor (client)</td>
+<td>Central monitoring station (server)</td>
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Ventilator (client)</td>
+<td>Central monitoring station (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Ventilator (client)</td>
+<td>Central monitoring station (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Ventilator (client)</td>
+<td>Central monitoring station (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Ventilator (client)</td>
+<td>Central monitoring station (server)</td>
+<td>Telnet</td>
+<td>TCP 23</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-rad-imaging">Zone RAD: Imaging</h3>
+<p>Server: Imaging archive (PACS) (Purdue level 3). Clients: 2 x Ultrasound (Purdue level 1), 1 x CT / MR scanner (Purdue level 2).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Ultrasound (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Ultrasound (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Ultrasound (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Ultrasound (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Ultrasound (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>DICOM Echo</td>
+<td>TCP 104</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>CT / MR scanner (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>CT / MR scanner (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>CT / MR scanner (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>CT / MR scanner (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>CT / MR scanner (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>CT / MR scanner (client)</td>
+<td>Imaging archive (PACS) (server)</td>
+<td>DICOM Echo</td>
+<td>TCP 104</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-med-medication-and-lab">Zone MED: Medication and lab</h3>
+<p>Server: Clinical gateway (Purdue level 3). Clients: 3 x Infusion pump (Purdue level 1), 1 x Lab analyzer (Purdue level 1), 1 x Medication cabinet (Purdue level 2).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Infusion pump (client)</td>
+<td>Clinical gateway (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Infusion pump (client)</td>
+<td>Clinical gateway (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Infusion pump (client)</td>
+<td>Clinical gateway (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Infusion pump (client)</td>
+<td>Clinical gateway (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Infusion pump (client)</td>
+<td>Clinical gateway (server)</td>
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Lab analyzer (client)</td>
+<td>Clinical gateway (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Lab analyzer (client)</td>
+<td>Clinical gateway (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Lab analyzer (client)</td>
+<td>Clinical gateway (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Lab analyzer (client)</td>
+<td>Clinical gateway (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Lab analyzer (client)</td>
+<td>Clinical gateway (server)</td>
+<td>SQL Query</td>
+<td>TCP 3306</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Lab analyzer (client)</td>
+<td>Clinical gateway (server)</td>
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Medication cabinet (client)</td>
+<td>Clinical gateway (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Medication cabinet (client)</td>
+<td>Clinical gateway (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Medication cabinet (client)</td>
+<td>Clinical gateway (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Medication cabinet (client)</td>
+<td>Clinical gateway (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Medication cabinet (client)</td>
+<td>Clinical gateway (server)</td>
+<td>SQL Query</td>
+<td>TCP 3306</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Medication cabinet (client)</td>
+<td>Clinical gateway (server)</td>
+<td>HL7 Message</td>
+<td>TCP 2575</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="automotive-fleet">Automotive fleet</h2>
+<h3 id="zone-biw-body-shop">Zone BIW: Body shop</h3>
+<p>Server: PLC (Purdue level 1). Clients: 3 x Robot controller (Purdue level 1), 1 x Weld controller (Purdue level 1), 1 x Press (Purdue level 1).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Robot controller (client)</td>
+<td>PLC (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Robot controller (client)</td>
+<td>PLC (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Robot controller (client)</td>
+<td>PLC (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Robot controller (client)</td>
+<td>PLC (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>PLC (server)</td>
+<td>Robot controller (client)</td>
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>Server opens the connection to the client</td>
+</tr>
+<tr class="even">
+<td>Weld controller (client)</td>
+<td>PLC (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Weld controller (client)</td>
+<td>PLC (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Weld controller (client)</td>
+<td>PLC (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Weld controller (client)</td>
+<td>PLC (server)</td>
+<td>Modbus Poll</td>
+<td>TCP 502</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>PLC (server)</td>
+<td>Weld controller (client)</td>
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>Server opens the connection to the client</td>
+</tr>
+<tr class="odd">
+<td>Press (client)</td>
+<td>PLC (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Press (client)</td>
+<td>PLC (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Press (client)</td>
+<td>PLC (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Press (client)</td>
+<td>PLC (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Press (client)</td>
+<td>PLC (server)</td>
+<td>Modbus Poll</td>
+<td>TCP 502</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-mch-machining">Zone MCH: Machining</h3>
+<p>Server: DNC server (Purdue level 3). Clients: 3 x CNC machine (Purdue level 1).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CNC machine (client)</td>
+<td>DNC server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>CNC machine (client)</td>
+<td>DNC server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>CNC machine (client)</td>
+<td>DNC server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>CNC machine (client)</td>
+<td>DNC server (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>DNC server (server)</td>
+<td>CNC machine (client)</td>
+<td>MTConnect</td>
+<td>TCP 5000</td>
+<td>Server opens the connection to the client</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-asy-final-assembly">Zone ASY: Final assembly</h3>
+<p>Server: Line server (Purdue level 3). Clients: 2 x Tightening controller (Purdue level 1), 1 x Vision sensor (Purdue level 1), 1 x Label printer (Purdue level 1), 2 x AGV (Purdue level 1).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Tightening controller (client)</td>
+<td>Line server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Tightening controller (client)</td>
+<td>Line server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Tightening controller (client)</td>
+<td>Line server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Tightening controller (client)</td>
+<td>Line server (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Line server (server)</td>
+<td>Tightening controller (client)</td>
+<td>Open Protocol</td>
+<td>TCP 4545</td>
+<td>Server opens the connection to the client</td>
+</tr>
+<tr class="even">
+<td>Vision sensor (client)</td>
+<td>Line server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Vision sensor (client)</td>
+<td>Line server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Vision sensor (client)</td>
+<td>Line server (server)</td>
+<td>Telnet</td>
+<td>TCP 23</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Vision sensor (client)</td>
+<td>Line server (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Line server (server)</td>
+<td>Vision sensor (client)</td>
+<td>EtherNet/IP</td>
+<td>TCP 44818</td>
+<td>Server opens the connection to the client</td>
+</tr>
+<tr class="odd">
+<td>Label printer (client)</td>
+<td>Line server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Label printer (client)</td>
+<td>Line server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Label printer (client)</td>
+<td>Line server (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Label printer (client)</td>
+<td>Line server (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Line server (server)</td>
+<td>Label printer (client)</td>
+<td>Label Print</td>
+<td>TCP 9100</td>
+<td>Server opens the connection to the client</td>
+</tr>
+<tr class="even">
+<td>AGV (client)</td>
+<td>Line server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>AGV (client)</td>
+<td>Line server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>AGV (client)</td>
+<td>Line server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>AGV (client)</td>
+<td>Line server (server)</td>
+<td>MQTT Pub/Sub</td>
+<td>TCP 1883</td>
+<td>Client opens the connection to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="workspace-fleet">Workspace fleet</h2>
+<h3 id="zone-ofc-office">Zone OFC: Office</h3>
+<p>Server: Office server (Purdue level 4). Clients: 3 x Windows PC (Purdue level 4), 2 x Mac (Purdue level 4), 1 x Office printer (Purdue level 4), 1 x Desk phone (Purdue level 4), 1 x Wi-Fi access point (Purdue level 4).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Windows PC (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Windows PC (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Windows PC (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Windows PC (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Mac (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Mac (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Mac (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Mac (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Office printer (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Office printer (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Office printer (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Office printer (client)</td>
+<td>Office server (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Desk phone (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Desk phone (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Desk phone (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Desk phone (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi access point (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi access point (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi access point (client)</td>
+<td>Office server (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi access point (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi access point (client)</td>
+<td>Office server (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-shp-shop-or-cafe">Zone SHP: Shop or cafe</h3>
+<p>Server: Office server (Purdue level 4). Clients: 2 x Point-of-sale register (Purdue level 4), 2 x Card terminal (Purdue level 4), 1 x Tablet point of sale (Purdue level 4), 1 x Receipt printer (Purdue level 4), 1 x Kitchen display (Purdue level 4), 1 x Menu board (Purdue level 4).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Point-of-sale register (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Point-of-sale register (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Point-of-sale register (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Point-of-sale register (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Point-of-sale register (client)</td>
+<td>Office server (server)</td>
+<td>SQL Query</td>
+<td>TCP 3306</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Card terminal (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Card terminal (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Card terminal (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Card terminal (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Tablet point of sale (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Tablet point of sale (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Tablet point of sale (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Tablet point of sale (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Receipt printer (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Receipt printer (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Receipt printer (client)</td>
+<td>Office server (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Office server (server)</td>
+<td>Receipt printer (client)</td>
+<td>Label Print</td>
+<td>TCP 9100</td>
+<td>Server opens the connection to the client</td>
+</tr>
+<tr class="even">
+<td>Kitchen display (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Kitchen display (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Kitchen display (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Kitchen display (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Menu board (client)</td>
+<td>Office server (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Menu board (client)</td>
+<td>Office server (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Menu board (client)</td>
+<td>Office server (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Menu board (client)</td>
+<td>Office server (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="zone-gst-guest-areas">Zone GST: Guest areas</h3>
+<p>Server: Network storage (Purdue level 4). Clients: 1 x Meeting room display (Purdue level 4), 1 x Door lock controller (Purdue level 4), 2 x IP camera (Purdue level 4), 1 x Wi-Fi access point (Purdue level 4).</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source</th>
+<th>Destination</th>
+<th>Protocol</th>
+<th>Transport and port</th>
+<th>Direction</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Meeting room display (client)</td>
+<td>Network storage (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Meeting room display (client)</td>
+<td>Network storage (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Meeting room display (client)</td>
+<td>Network storage (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Meeting room display (client)</td>
+<td>Network storage (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Door lock controller (client)</td>
+<td>Network storage (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Door lock controller (client)</td>
+<td>Network storage (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>Door lock controller (client)</td>
+<td>Network storage (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Door lock controller (client)</td>
+<td>Network storage (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>IP camera (client)</td>
+<td>Network storage (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>IP camera (client)</td>
+<td>Network storage (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="odd">
+<td>IP camera (client)</td>
+<td>Network storage (server)</td>
+<td>DNS Lookup</td>
+<td>UDP 53</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>IP camera (client)</td>
+<td>Network storage (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>IP camera (client)</td>
+<td>Network storage (server)</td>
+<td>FTP Transfer</td>
+<td>TCP 21</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi access point (client)</td>
+<td>Network storage (server)</td>
+<td>Heartbeat</td>
+<td>UDP 9999</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi access point (client)</td>
+<td>Network storage (server)</td>
+<td>HTTP REST</td>
+<td>TCP 8080</td>
+<td>Client opens the connection to its server</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi access point (client)</td>
+<td>Network storage (server)</td>
+<td>Syslog</td>
+<td>UDP 514</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="odd">
+<td>Wi-Fi access point (client)</td>
+<td>Network storage (server)</td>
+<td>NTP Sync</td>
+<td>UDP 123</td>
+<td>Client sends to its server</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi access point (client)</td>
+<td>Network storage (server)</td>
+<td>SNMP Poll</td>
+<td>UDP 161</td>
+<td>Client sends to its server</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="traffic-that-is-not-a-protocol-row">Traffic that is not a protocol row</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Traffic</th>
+<th>Source</th>
+<th>Destination</th>
+<th>Transport and port</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Fleet discovery (mDNS)</td>
+<td>Every device</td>
+<td>Its network segment, multicast group 224.0.0.251</td>
+<td>UDP 5353</td>
+<td>Each device asks about every 15 to 18 seconds, but a question heard on the segment resets every device's timer, so the segment sees about one question per period. A device also announces at once when its state, name, role or zone changes. It does not cross a router</td>
+</tr>
+<tr class="even">
+<td>Finding the Orchestrator</td>
+<td>Device</td>
+<td>Its network segment, multicast</td>
+<td>UDP 5353</td>
+<td>When no Orchestrator address is set; at most once a minute</td>
+</tr>
+<tr class="odd">
+<td>Pinned server check</td>
+<td>A client whose "my server" is an address</td>
+<td>That server</td>
+<td>TCP 4450 (GET)</td>
+<td>Every 15 seconds. It lets tags and relay reach a server on another segment</td>
+</tr>
+<tr class="even">
+<td>Tag request</td>
+<td>A tagged device, or a device where an operator used tag-all or clear-all</td>
+<td>Another device</td>
+<td>TCP 4450, no sign-in</td>
+<td>See the next table</td>
+</tr>
+<tr class="odd">
+<td>Phone-home</td>
+<td>Every device</td>
+<td>One fixed public vendor website; optionally a second address the operator sets</td>
+<td>TCP 443 (the second address: the port it names)</td>
+<td>About every 5 minutes, at every outbound mode</td>
+</tr>
+<tr class="even">
+<td>Web fetch</td>
+<td>Device at outbound mode 2 or 3</td>
+<td>Well-known public websites</td>
+<td>TCP 80</td>
+<td>About one fetch every 3 minutes</td>
+</tr>
+<tr class="odd">
+<td>Suspect site fetch</td>
+<td>Device at outbound mode 3, and every tagged device</td>
+<td>Large public websites hosted in a country that geo-based policy commonly flags</td>
+<td>TCP 80</td>
+<td>About one fetch every 30 seconds</td>
+</tr>
+<tr class="even">
+<td>Probe</td>
+<td>Device at outbound mode 3, and every tagged device</td>
+<td>Every reachable fleet member, at most 32 per round</td>
+<td>TCP 4444 (the operator can change the port)</td>
+<td>About every 30 seconds. Nothing is sent and nothing listens, so a peer refuses the connection; if a controller drops it, it shows as no answer</td>
+</tr>
+<tr class="odd">
+<td>Reachable hosts sweep</td>
+<td>Every device</td>
+<td>Addresses of its own subnet, never wider than a /24</td>
+<td>TCP 22, 80, 139, 443, 445 and 3389, connect only, nothing sent</td>
+<td>8 addresses every 10 seconds while sweeping, then a pause of 15 minutes (5, 10, 15 or 30 as set), or 60 minutes when no operator has been active for 30 minutes</td>
+</tr>
+<tr class="even">
+<td>Clock</td>
+<td>Every device</td>
+<td>Internet time servers</td>
+<td>UDP 123</td>
+<td>The operating system keeps the clock; the device runs normally if this is blocked</td>
+</tr>
+<tr class="odd">
+<td>Name lookups</td>
+<td>Every device</td>
+<td>Its DNS resolver</td>
+<td>UDP and TCP 53</td>
+<td>When a name is resolved, for example before a fetch</td>
+</tr>
+<tr class="even">
+<td>Address</td>
+<td>Every device</td>
+<td>The DHCP server on its segment (unless a fixed address is set)</td>
+<td>UDP 67 and 68</td>
+<td>To get and renew its address</td>
+</tr>
+<tr class="odd">
+<td>Report</td>
+<td>Device that has an Orchestrator</td>
+<td>Orchestrator</td>
+<td>TCP 80</td>
+<td>Every 10 seconds. The answer to a managed device may carry the Orchestrator's device list</td>
+</tr>
+<tr class="even">
+<td>Management</td>
+<td>Orchestrator</td>
+<td>Device</td>
+<td>TCP 443, with a key of its own for each device</td>
+<td>When an operator uses the Orchestrator</td>
+</tr>
+<tr class="odd">
+<td>Proxmox API</td>
+<td>Orchestrator</td>
+<td>The Proxmox host it manages</td>
+<td>TCP 8006</td>
+<td>When an operator deploys, starts, stops or removes simulator VMs, and for host health</td>
+</tr>
+<tr class="even">
+<td>Zscaler API</td>
+<td>Orchestrator</td>
+<td>The Zscaler tenant's sign-in host and API host</td>
+<td>TCP 443</td>
+<td>Only when an operator presses Test under Zscaler API in the Orchestrator's Settings</td>
+</tr>
+<tr class="odd">
+<td>Web interface</td>
+<td>A person's browser</td>
+<td>Any device or the Orchestrator</td>
+<td>TCP 80 and 443</td>
+<td>When a person opens a page</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Heartbeat is in the protocol table above; it is also what tells a server which clients to ask and which clients clear-all reaches.</p>
+<h3 id="the-tag-port-by-relay-position">The tag port, by relay position</h3>
+<p>TCP 4450 is a small HTTP server of its own on every device, separate from the web interface and from the protocol ports. It has no sign-in, on purpose. A tag request is one <code>POST</code> of a few bytes; a <code>GET</code> on the same port changes nothing.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Relay position</th>
+<th>Who calls whom, on TCP 4450</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Off</td>
+<td>Nobody. Only the device that was tagged changes</td>
+</tr>
+<tr class="even">
+<td>My zone</td>
+<td>About every 30 seconds, a tagged client calls its own server, and a tagged server calls one of its own clients (one that sent it a Heartbeat in the last 10 minutes), in turn. Devices already tagged are skipped</td>
+</tr>
+<tr class="odd">
+<td>Everywhere</td>
+<td>About every 30 seconds, a tagged device calls one baseline fleet member that it can reach, in turn, whatever its zone</td>
+</tr>
+<tr class="even">
+<td>Tag-all or clear-all, by an operator on a device</td>
+<td>That device calls every device it has discovered and every device it has learned from the Orchestrator's device list. Clear-all on a server also calls the clients that sent it a Heartbeat in the last 10 minutes, including those on other segments</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Orchestrator never calls the tag port itself.</p>
+<h2 id="what-a-policy-has-to-decide">What a policy has to decide</h2>
+<h3 id="traffic-that-stays-inside-a-zone">Traffic that stays inside a zone</h3>
+<ul>
+<li>Client to server on the protocol ports: UDP 9999, TCP 8080, UDP 514, UDP 53, UDP 123, UDP 161, TCP 23, TCP 3306, TCP 1883, TCP 21, TCP 104, TCP 2575, TCP 502. The zone tables say which of them a given zone uses.</li>
+<li>Server to client on TCP 4545, TCP 44818, TCP 5000, TCP 9100 (the protocols the server starts).</li>
+<li>Tag requests on TCP 4450 at relay position My zone, from a client to its server and from a server to its clients.</li>
+<li>A client's check of its pinned server, TCP 4450, every 15 seconds.</li>
+</ul>
+<h3 id="traffic-that-crosses-zones-or-reaches-every-device-on-the-network-segment">Traffic that crosses zones, or reaches every device on the network segment</h3>
+<ul>
+<li>Tag requests on TCP 4450 at relay position Everywhere, and from tag-all and clear-all.</li>
+<li>The probe on TCP 4444 to every reachable fleet member, at outbound mode 3 and from every tagged device.</li>
+<li>The reachable-hosts sweep: TCP 22, 80, 139, 443, 445 and 3389 to the addresses of the device's own subnet.</li>
+<li>Fleet discovery, UDP 5353 multicast. It stays on one segment; across segments the devices need a "my server" address and an Orchestrator address. A device that an Orchestrator manages also learns the other devices from the Orchestrator's answer to its report (the shared device list, on by default), so relay Everywhere, tag-all, clear-all and the probe reach devices on other segments. Relay My zone does not use that list.</li>
+<li>The report to the Orchestrator (TCP 80) and its management calls to devices (TCP 443), when an Orchestrator is used.</li>
+<li>A person's browser to a device or the Orchestrator, TCP 80 and 443.</li>
+</ul>
+<h3 id="traffic-that-leaves-the-lab">Traffic that leaves the lab</h3>
+<ul>
+<li>Phone-home, TCP 443, about every 5 minutes, from every device.</li>
+<li>Web fetches, TCP 80, from devices at outbound mode 2 and 3, and Suspect site fetches, TCP 80, from devices at outbound mode 3 and from tagged devices.</li>
+<li>Clock, UDP 123, and name lookups, UDP and TCP 53.</li>
+<li>The Orchestrator's calls to the Proxmox host, TCP 8006, if the host is on another network.</li>
+</ul>
+</main>
+</body>
+</html>
