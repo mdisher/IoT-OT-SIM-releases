@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running the Zscaler ZTB appliance as a VM on Proxmox VE</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  @media print { body { font-size: 12px; } main { max-width: none; padding: 0; } figure, table, pre, .note, .warn, .stop, .good { break-inside: avoid; } h2 { break-after: avoid; } a { color: inherit; } }
+  main img { max-width: 100%; height: auto; }
+  main p:has(> img) { max-width: none; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="running-the-zscaler-ztb-appliance-as-a-vm-on-proxmox-ve">Running the Zscaler ZTB appliance as a VM on Proxmox VE</h1>
+<p>The simulator's devices are usually shown behind a Zscaler ZTB appliance, and the appliance can run as a VM on the same Proxmox VE host. This guide lists the settings that VM needs, with the value of each and the reason for it, and then shows how to make the VM in the Proxmox web interface and with commands. Most of the settings are not obvious, and a wrong one does not give a clear error: the installer stops at a boot menu, or the appliance comes up with no usable network ports.</p>
+<p><strong>What this guide does not cover.</strong> The appliance's own set-up, its licensing and its activation are Zscaler's, and Zscaler's documentation is the reference for them. This guide stops at a VM that has the installer attached and that boots; the short walk through the appliance's first console menu below is there only so that the order of the steps is clear. The guide describes the installer ISO with Secure Boot keys not enrolled. Secure Boot switched on is not covered, and neither are installer versions other than the one you downloaded from Zscaler.</p>
+<h2 id="the-settings-that-matter">The settings that matter</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Setting</th>
+<th>Value</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Firmware (BIOS)</td>
+<td><strong>OVMF (UEFI)</strong></td>
+<td>Under Proxmox's default firmware (SeaBIOS) the installer stops at its boot menu ("Select kernel options and boot kernel", "Automatic boot in 1 second") and the kernel never loads.</td>
+</tr>
+<tr class="even">
+<td>Machine</td>
+<td><strong>q35</strong></td>
+<td>The machine type that goes with OVMF.</td>
+</tr>
+<tr class="odd">
+<td>EFI disk</td>
+<td>present, on <code>local-lvm</code>, <strong>Pre-Enroll keys unticked</strong> (no Secure Boot keys)</td>
+<td>OVMF needs somewhere to keep its variables. The installer is used without Secure Boot.</td>
+</tr>
+<tr class="even">
+<td>TPM</td>
+<td>a TPM 2.0 state disk, on <code>local-lvm</code></td>
+<td>The installed system waits for a TPM device when it first starts.</td>
+</tr>
+<tr class="odd">
+<td>Disk</td>
+<td><strong>128 GB</strong>, SCSI (VirtIO SCSI single controller), on <strong><code>local-lvm</code></strong></td>
+<td>The size the appliance's installer expects. <strong>Never on <code>local</code></strong>: that is the host's own system disk; 128 GB fills it within minutes, the VM stops with an I/O error and the host has no room left to work. The Create VM dialog offers <code>local</code> first on some hosts, so check the storage on the System and Disks pages.</td>
+</tr>
+<tr class="even">
+<td>CPU</td>
+<td><strong>4 cores</strong>, one socket, CPU type <code>x86-64-v2-AES</code></td>
+<td></td>
+</tr>
+<tr class="odd">
+<td>Memory</td>
+<td><strong>6 GB</strong> (6144 MB)</td>
+<td>The appliance runs idle in 4 GB with little to spare and has no swap; 8 GB gives it more room. See "How much memory".</td>
+</tr>
+<tr class="even">
+<td>Serial port</td>
+<td><strong>Serial port 0</strong> (<code>serial0: socket</code>)</td>
+<td>The installer writes its progress to the serial port, not to the screen. Watch it with <code>qm terminal &lt;vmid&gt;</code> in the node's Shell; leave with Ctrl+O. The Console screen in the web interface stays quiet, which is normal.</td>
+</tr>
+<tr class="odd">
+<td>Network cards</td>
+<td><strong>Intel E1000</strong>, never VirtIO. At least three, in this order (below).</td>
+<td>With VirtIO cards the appliance shows raw ports (<code>enp6s18</code> and so on), all down, no <code>ge</code> ports, and its WAN prompt offers only two empty bonds: it never reaches the network and cannot be activated.</td>
+</tr>
+<tr class="even">
+<td>Card 1</td>
+<td>the first LAN bridge</td>
+<td>Becomes <code>ge1</code>.</td>
+</tr>
+<tr class="odd">
+<td>Card 2</td>
+<td>the <strong>WAN</strong> bridge, the one that reaches your network and the internet</td>
+<td>Becomes <code>ge2</code>, the WAN. <strong>The WAN is the second card, not the first.</strong> It asks for an address by DHCP at start-up, so its bridge must reach a DHCP server.</td>
+</tr>
+<tr class="even">
+<td>Card 3</td>
+<td>a bridge with <strong>no physical port</strong> (here <code>vmbr99</code>)</td>
+<td>Becomes <code>ge3</code>, the appliance's own management port, which a site cannot use. Giving it a bridge of its own keeps it out of the way.</td>
+</tr>
+<tr class="odd">
+<td>Card 4 and on</td>
+<td>the other LAN bridges, in order</td>
+<td>Become <code>ge4</code>, <code>ge5</code> and so on. The appliance numbers its ports in card order.</td>
+</tr>
+<tr class="even">
+<td>Bridges</td>
+<td>the LAN bridges <strong>VLAN aware</strong></td>
+<td>The networks behind the appliance are tagged. See "The networks behind the appliance".</td>
+</tr>
+<tr class="odd">
+<td>Firewall flag on the cards</td>
+<td>on</td>
+<td>The cards are made with the Proxmox firewall flag set.</td>
+</tr>
+<tr class="even">
+<td>Start at boot</td>
+<td><strong>on</strong></td>
+<td>The appliance comes up with the host.</td>
+</tr>
+<tr class="odd">
+<td>Installer ISO</td>
+<td>attached as a <strong>CD/DVD drive</strong> (IDE 2), on the host's <code>local</code> storage under ISO Images</td>
+<td>The first start installs from it.</td>
+</tr>
+<tr class="even">
+<td>Boot order</td>
+<td>the disk first, then the CD</td>
+<td>On the first start the disk is empty, so the VM boots from the ISO; afterwards it boots the installed system.</td>
+</tr>
+<tr class="odd">
+<td>OS type</td>
+<td>Linux (2.6 kernel and later)</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="step-by-step-in-the-proxmox-web-interface">Step by step, in the Proxmox web interface</h2>
+<p>Before you start: a bridge for each network behind the appliance, made VLAN aware, and the WAN bridge that reaches your network (usually <code>vmbr0</code>). If you want the management port on a bridge of its own, make that bridge now: the node, System, Network, Create, Linux Bridge, name <code>vmbr99</code>, leave <strong>Bridge ports</strong> empty, then Apply Configuration. To make a bridge VLAN aware: the node, System, Network, the bridge, Edit, tick <strong>VLAN aware</strong>, then Apply Configuration. A VLAN-aware bridge carries VLANs 2 to 4094. (Proxmox has no "4095 means all" as VMware has; this tick box is it.)</p>
+<ol type="1">
+<li><strong>Upload the installer ISO</strong> you downloaded from Zscaler: Datacenter, the node, <code>local</code>, ISO Images, Upload.</li>
+<li><strong>Create VM</strong>, top right. Tick <strong>Advanced</strong> at the bottom of the dialog.</li>
+<li><strong>General:</strong> give it a VM ID and a name. Tick <strong>Start at boot</strong>.</li>
+<li><strong>OS:</strong> choose the ISO. Guest OS type Linux.</li>
+<li><strong>System:</strong> this is the page that matters.
+<ul>
+<li>Machine: <strong>q35</strong></li>
+<li>BIOS: <strong>OVMF (UEFI)</strong></li>
+<li>SCSI Controller: <strong>VirtIO SCSI single</strong></li>
+<li>Add EFI Disk: ticked, storage <code>local-lvm</code>, <strong>Pre-Enroll keys: unticked</strong></li>
+<li>Add TPM: ticked, storage <code>local-lvm</code>, version <strong>v2.0</strong></li>
+</ul></li>
+<li><strong>Disks:</strong> Storage <strong><code>local-lvm</code></strong> (not <code>local</code>), Disk size <strong>128</strong> GB, tick <strong>IO thread</strong>.</li>
+<li><strong>CPU:</strong> 1 socket, <strong>4</strong> cores, type <code>x86-64-v2-AES</code>. <strong>Memory:</strong> <strong>6144</strong> MB.</li>
+<li><strong>Network:</strong> Model <strong>Intel E1000</strong> (not VirtIO), Bridge: the first LAN bridge. This is card 1. Tick <strong>Firewall</strong>.</li>
+<li><strong>Confirm,</strong> but do not start it yet.</li>
+<li><strong>Add the other cards:</strong> the VM, Hardware, Add, Network Device, model <strong>Intel E1000</strong>, firewall ticked, in this order: card 2 on the <strong>WAN</strong> bridge, card 3 on the management bridge with no port, then one card for each further LAN bridge. Leave <strong>VLAN Tag</strong> empty on all of them. On a VLAN-aware bridge a card without a tag carries every VLAN, so one appliance port can serve several networks.</li>
+<li><strong>Add the serial port:</strong> the VM, Hardware, Add, Serial Port, number 0.</li>
+<li><strong>Check the boot order:</strong> the VM, Options, Boot Order: the disk first, then the CD drive.</li>
+<li><strong>Start the VM</strong> and watch the installer: in the node's Shell type <code>qm terminal &lt;vmid&gt;</code> (leave with Ctrl+O).</li>
+<li><strong>Wait about two minutes.</strong> The installer finishes and the VM powers off.</li>
+<li><strong>Start it again.</strong> It now boots the installed system and configures itself. <strong>This start takes minutes, not seconds,</strong> before the appliance is up; leave it alone. The ISO can be taken out of the CD drive (Hardware, CD/DVD Drive, Do not use any media).</li>
+</ol>
+<p>What comes next is the appliance's own, and Zscaler's documentation governs it. In short: sign in on the console with the appliance's default sign-in (it makes you choose a new password at once); type <code>zscaler-console</code>, then <code>2</code> (Configure Appliance) and <code>1</code> (Configure Network); choose <strong><code>ge2</code></strong> as the WAN interface (<code>?</code> lists the choices: <code>ge1</code>, <code>ge2</code>, <code>ge4</code> and two bonds), VLAN ID <strong><code>1</code></strong> (1 is the untagged network), address by DHCP; leave the menu and check with <code>ping 1.1.1.1</code>, which must answer; create a Site for the appliance in the ZTB management portal, which gives an activation code; at the appliance's prompt type <code>activate &lt;code&gt;</code>. A line such as "Checking connection to Activation URL...FAILED" before activation does not matter. <strong>The order matters:</strong> the WAN on <code>ge2</code> first, then <code>activate</code>. Until the appliance is activated it does nothing for the networks behind it.</p>
+<h2 id="the-same-as-commands">The same as commands</h2>
+<p>On the Proxmox host's shell, as root. This makes the VM from step 2 to step 12 in one go; adjust the VM ID, the ISO name and the bridge names. Card 1 is <code>vmbr1</code>, the WAN is <code>vmbr0</code>, the management bridge is <code>vmbr99</code>, and card 4 is a second LAN bridge, <code>vmbr2</code>.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">qm</span> create 100 <span class="at">--name</span> ZTB-VM <span class="at">--ostype</span> l26 <span class="at">--bios</span> ovmf <span class="at">--machine</span> q35 <span class="dt">\</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">--cpu</span> x86-64-v2-AES <span class="at">--sockets</span> 1 <span class="at">--cores</span> 4 <span class="at">--memory</span> 6144 <span class="dt">\</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--scsihw</span> virtio-scsi-single <span class="dt">\</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--efidisk0</span> local-lvm:1,efitype=4m,pre-enrolled-keys=0 <span class="dt">\</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--tpmstate0</span> local-lvm:1,version=v2.0 <span class="dt">\</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--scsi0</span> local-lvm:128,iothread=1 <span class="dt">\</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">--ide2</span> local:iso/<span class="op">&lt;</span>the-installer<span class="op">&gt;</span>.iso,media=cdrom <span class="dt">\</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--serial0</span> socket <span class="at">--onboot</span> 1 <span class="dt">\</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--net0</span> e1000,bridge=vmbr1,firewall=1 <span class="dt">\</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">--net1</span> e1000,bridge=vmbr0,firewall=1 <span class="dt">\</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">--net2</span> e1000,bridge=vmbr99,firewall=1 <span class="dt">\</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">--net3</span> e1000,bridge=vmbr2,firewall=1 <span class="dt">\</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">--boot</span> <span class="st">&quot;order=scsi0;ide2&quot;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="ex">qm</span> start 100 <span class="kw">&amp;&amp;</span> <span class="ex">qm</span> terminal 100</span></code></pre></div>
+<p>To correct an existing VM instead of making a new one, the same options work with <code>qm set</code>:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">qm</span> set <span class="op">&lt;</span>vmid<span class="op">&gt;</span> --bios ovmf <span class="at">--machine</span> q35</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">qm</span> set <span class="op">&lt;</span>vmid<span class="op">&gt;</span> --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">qm</span> set <span class="op">&lt;</span>vmid<span class="op">&gt;</span> --tpmstate0 local-lvm:1,version=v2.0</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">qm</span> set <span class="op">&lt;</span>vmid<span class="op">&gt;</span> --serial0 socket</span></code></pre></div>
+<p>Changing the network cards to Intel E1000 on a stopped VM, and starting it again, is enough: the appliance does not have to be installed again. The commands to change a card are <code>qm set &lt;vmid&gt; --net0 e1000,bridge=vmbr1</code> and so on.</p>
+<h2 id="the-networks-behind-the-appliance-vlans">The networks behind the appliance: VLANs</h2>
+<p>Each network the ZTB serves on a LAN port has a VLAN ID, and the ZTB sends and expects that network <strong>tagged</strong> with it. The Proxmox side has to agree, or the ZTB and the devices do not hear each other: the devices ask for an address untagged, the ZTB announces itself tagged, and nobody gets an address.</p>
+<p><strong>The rule: a device's VLAN tag in Proxmox equals the VLAN ID of its network in the ZTB.</strong></p>
+<p>Three settings make that work:</p>
+<ol type="1">
+<li><strong>The LAN bridges are VLAN aware</strong> (the node, System, Network, the bridge, tick <strong>VLAN aware</strong>, Apply Configuration). Not the WAN bridge.</li>
+<li><strong>The appliance's cards have no VLAN tag.</strong> If the bridge was made VLAN aware while the appliance was running, stop and start the appliance once.</li>
+<li><strong>Each device's card has the VLAN tag of its network:</strong> the device VM, Hardware, Network Device, VLAN Tag. Or <code>qm set &lt;vmid&gt; --net0 virtio,bridge=vmbr1,tag=22</code>. The device itself knows nothing of the tag; Proxmox adds and removes it. The Orchestrator can write the tag for you: the VLAN field of <strong>Deploy a zone</strong> puts the tag on each new VM's card, and <strong>Set VLAN tag in Proxmox</strong> on the Simulator VMs page changes it for one VM or one zone afterwards (it restarts a running VM). Nothing sets a tag unless a person asks.</li>
+</ol>
+<p>In the ZTB, for each network (Site, VLANs) you give: a name, the VLAN ID, the LAN zone, the appliance's interface and its address, and a DHCP profile in Server mode with a range. For example:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Bridge</th>
+<th>ZTB port</th>
+<th>VLAN ID in the ZTB = tag in Proxmox</th>
+<th>Network, ZTB address and DHCP range</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>vmbr1</code></td>
+<td><code>ge1</code></td>
+<td>22</td>
+<td>a network of your choice, the ZTB's own address on it, a range for the devices</td>
+</tr>
+<tr class="even">
+<td><code>vmbr2</code></td>
+<td><code>ge4</code></td>
+<td>23</td>
+<td>a second one, the same way</td>
+</tr>
+</tbody>
+</table></div>
+<p>Use a different network and a different VLAN ID for each zone, and keep a list of which VLAN ID belongs to which bridge and port.</p>
+<p>The WAN is different: its VLAN ID is <code>1</code>, which is the untagged network, and the WAN bridge stays as it is.</p>
+<p>With this in place, devices tagged 22 and 23 on those bridges get addresses from the ZTB within a minute. A <code>ping</code> from such a device to an outside address may get no reply; that is not a fault to chase, because the devices' outbound web traffic is what goes through the appliance.</p>
+<h2 id="reaching-the-networks-behind-the-appliance-from-your-own-network">Reaching the networks behind the appliance from your own network</h2>
+<p>The ZTB passes traffic between its LAN networks and your network in both directions, but your network's router does not know that the LAN networks are behind the ZTB. A device's call to an address on your network (the Orchestrator, say) arrives; the answer goes to your router and is lost. On your router:</p>
+<ol type="1">
+<li>Reserve the ZTB's WAN address (by the hardware address of card 2) so it cannot change.</li>
+<li>Add a static route for each LAN network behind the ZTB, with the ZTB's WAN address as the next hop.</li>
+</ol>
+<p>After that, devices report to an Orchestrator on your network, it manages them, and a browser on your network opens a device's page.</p>
+<p>If your Zscaler policy inspects TLS, the devices' HTTPS fetches fail with "certificate signed by unknown authority" until the Orchestrator trusts the Zscaler root certificate: upload it in the Orchestrator's Settings as a trusted certificate authority, and it sends the set to every device it manages.</p>
+<h2 id="on-a-unit-that-was-prepared-for-you">On a unit that was prepared for you</h2>
+<p>A ZT400, ZT600 or ZT800 that was prepared with the simulator's tools carries a command that makes this VM with every setting in the table above: <code>ztb-create</code>. Upload the installer ISO to the host's <code>local</code> storage (ISO Images) first, then, as root on the host:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">ztb-create</span>                 <span class="co"># the newest ztb-sys-*.iso on local, VM 100, 6 GB</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">ztb-create</span> <span class="at">--install</span>       <span class="co"># the same, and run the installer now (about two minutes)</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">ztb-create</span> <span class="at">--help</span>          <span class="co"># a short usage text with the options</span></span></code></pre></div>
+<p>It makes the VM and stops there; the appliance's own set-up stays yours, on the VM's console (<code>qm terminal &lt;vmid&gt;</code>). The options are:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Option</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>--vmid</code></td>
+<td>100</td>
+<td>the VM ID</td>
+</tr>
+<tr class="even">
+<td><code>--name</code></td>
+<td>ZTB-VM</td>
+<td>the VM's name</td>
+</tr>
+<tr class="odd">
+<td><code>--memory</code></td>
+<td>6144</td>
+<td>memory in MB (4096 for a smaller lab, 8192 for more room)</td>
+</tr>
+<tr class="even">
+<td><code>--cores</code></td>
+<td>4</td>
+<td>CPU cores</td>
+</tr>
+<tr class="odd">
+<td><code>--disk</code></td>
+<td>128</td>
+<td>disk size in GB, on <code>local-lvm</code></td>
+</tr>
+<tr class="even">
+<td><code>--iso</code></td>
+<td>the newest <code>ztb-sys-*.iso</code> on <code>local</code></td>
+<td>which installer ISO</td>
+</tr>
+<tr class="odd">
+<td><code>--wan</code></td>
+<td><code>vmbr0</code></td>
+<td>the bridge for card 2, the WAN</td>
+</tr>
+<tr class="even">
+<td><code>--lan</code></td>
+<td>every other bridge on the host, except the WAN and <code>vmbr99</code></td>
+<td>a comma-separated list, in the order of the cards</td>
+</tr>
+<tr class="odd">
+<td><code>--install</code></td>
+<td>off</td>
+<td>start the VM, wait for the installer to finish (it powers off), and report</td>
+</tr>
+</tbody>
+</table></div>
+<p>What it sets: UEFI firmware (OVMF), machine q35, an EFI disk without Secure Boot keys, a TPM 2.0 state disk, 4 cores of type <code>x86-64-v2-AES</code>, VirtIO SCSI single, the disk with an I/O thread on <code>local-lvm</code>, the ISO as a CD drive, a serial port 0, start at boot on, the boot order disk then CD, and Intel E1000 cards with the firewall flag: card 1 on the first LAN bridge (<code>ge1</code>), card 2 on the WAN (<code>ge2</code>), card 3 on <code>vmbr99</code> (<code>ge3</code>, the appliance's management port), and cards 4 and on for the other LAN bridges (<code>ge4</code>, <code>ge5</code>). If <code>vmbr99</code> does not exist it makes it: a bridge with no port, added to the host's network file and brought up. It also tells you when a LAN bridge is not VLAN aware.</p>
+<p>It checks first and creates nothing if a check fails. It stops with a message when: there is no <code>ztb-sys-*.iso</code> on <code>local</code>; a bridge it was given does not exist, or the host has no bridge for the LAN side; VM <code>100</code> (or the ID you gave) already exists; <code>local-lvm</code> is missing or has too little room; or less memory is free than the appliance wants plus 1 GB. It never puts a disk on <code>local</code>.</p>
+<p>When it finishes it prints the next steps: start the VM (the first start installs and powers off, and the VM must be started again; with <code>--install</code> the install is already done), open the console with <code>qm terminal &lt;vmid&gt;</code>, set the WAN on <code>ge2</code> with VLAN 1 and DHCP, create the Site and take its activation code, then <code>activate &lt;code&gt;</code>.</p>
+<p>A unit prepared over the network may already have the VM made and switched off, with the installer attached; the memory and whether it starts at boot are whatever the person who prepared the unit chose. Look at the VM's Hardware and Options pages to see, and correct them to the values in the table above if you need to, then start it when you want to install the appliance.</p>
+<h2 id="if-it-goes-wrong">If it goes wrong</h2>
+<ul>
+<li><strong>Devices behind the appliance get no address:</strong> the VLAN tag is missing or wrong. The device's tag in Proxmox must equal its network's VLAN ID in the ZTB, and the bridge must be VLAN aware (see "The networks behind the appliance").</li>
+<li><strong>Setting a VLAN tag says "no physical interface on bridge":</strong> the bridge is not VLAN aware.</li>
+<li><strong><code>ping</code> says "Network is unreachable", and <code>ifconfig | grep flags</code> lists <code>enp6s...</code> ports and no <code>ge</code> ports:</strong> the cards are VirtIO. Shut the VM down, change all of them to Intel E1000, start it.</li>
+<li><strong><code>ge</code> ports are there but the WAN gets no address:</strong> the second card is not on a bridge that reaches your network's DHCP server.</li>
+<li><strong>The VM shows an I/O error, or the host says its disk is full:</strong> the appliance's disk is on <code>local</code>. Delete the VM (with its disks) and create it again on <code>local-lvm</code>; do not try to rescue the install.</li>
+<li><strong>Stops at "Select kernel options and boot kernel", "Automatic boot in 1 second":</strong> the VM is on SeaBIOS. Set BIOS to OVMF and add the EFI disk.</li>
+<li><strong>Nothing on the Console screen:</strong> expected. Use <code>qm terminal &lt;vmid&gt;</code>; it needs the serial port.</li>
+<li><strong>Boots the installer again after installing:</strong> the ISO is still first in the boot order. Options, Boot Order, put the disk first, or remove the ISO.</li>
+</ul>
+<h2 id="what-to-expect">What to expect</h2>
+<ul>
+<li>The install takes about two minutes, then the VM powers off.</li>
+<li>The next start boots the installed system; it is minutes before the appliance is up.</li>
+<li>At the WAN prompt the choices are two bonds, <code>ge1</code>, <code>ge2</code> and <code>ge4</code> (not <code>ge3</code>, the management port). The summary shows the management interface as <code>ge3</code> and the WAN's address from your DHCP server.</li>
+<li>Applying the network settings checks the gateway and the internet. "Checking connection to Activation URL...FAILED" before activation is normal; a fresh activation code from your Zscaler tenant is accepted at once afterwards, and the appliance is then managed from the tenant.</li>
+<li>After any start, the tenant shows the appliance as "Initializing" for about five minutes before it shows Standalone.</li>
+</ul>
+<h2 id="how-much-memory">How much memory</h2>
+<p>The appliance idle with nothing behind it, eight minutes after a start:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>8 GB</th>
+<th>4 GB</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>In use</td>
+<td>2.8 GB</td>
+<td>2.8 GB</td>
+</tr>
+<tr class="even">
+<td>Cache</td>
+<td>3.7 GB</td>
+<td>0.9 GB</td>
+</tr>
+<tr class="odd">
+<td>Available</td>
+<td>4.8 GB</td>
+<td>0.8 GB</td>
+</tr>
+<tr class="even">
+<td>Start to Standalone in the tenant</td>
+<td>about 7 minutes</td>
+<td>5 min 35 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>The appliance has no swap. It runs idle in 4 GB with little to spare, so a lab can use 4 GB; <code>ztb-create</code> gives a new appliance 6 GB, and 8 GB is the comfortable choice when the host has the room. Whatever you give it comes out of the memory the simulator devices can use, and a simulator device needs 256 MB, so count the appliance's memory against the host's total before you plan the fleet.</p>
+<p>See also: <a href="DEPLOY.html">Deployment reference</a>.</p>
+</main>
+</body>
+</html>

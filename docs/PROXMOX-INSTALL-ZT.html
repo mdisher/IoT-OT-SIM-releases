@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing Proxmox VE on a ZT400, ZT600 or ZT800</title>
+<style>
+  :root { --ink:#1c2430; --dim:#5b6878; --line:#cfd6de; --bg:#fbfcfd; --panel:#f1f4f7; --accent:#1f6f8b; --warn:#9a5b00; --warnbg:#fff6e0; --stop:#9b1c1c; --stopbg:#fdecec; --ok:#1d6b3a; --okbg:#e9f6ee; }
+  @media (prefers-color-scheme: dark) { :root { --ink:#dfe6ee; --dim:#9aa7b6; --line:#35414f; --bg:#12171d; --panel:#1b222b; --accent:#6cc0dc; --warn:#f0c060; --warnbg:#2e2610; --stop:#ff9c9c; --stopbg:#331a1a; --ok:#8fdcaa; --okbg:#15291c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 72ch; }
+  .lede { color: var(--dim); margin-top: 0; }
+  code, kbd, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+  code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 6px; background:var(--panel); }
+  pre { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; overflow-x:auto; line-height:1.45; }
+  pre code { background:none; padding:0; }
+  .note, .warn, .stop, .good { border-left: 5px solid; border-radius: 4px; padding: 10px 14px; margin: 14px 0; }
+  .note { border-color: var(--accent); background: var(--panel); }
+  .warn { border-color: var(--warn); background: var(--warnbg); }
+  .stop { border-color: var(--stop); background: var(--stopbg); }
+  .good { border-color: var(--ok); background: var(--okbg); }
+  .note b:first-child, .warn b:first-child, .stop b:first-child, .good b:first-child { display:block; }
+  table { border-collapse: collapse; margin: 12px 0; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  .scroll { overflow-x: auto; }
+  figure { margin: 18px 0; }
+  figcaption { color: var(--dim); font-size: 14px; margin-top: 6px; }
+  svg { max-width: 100%; height: auto; display:block; }
+  svg text { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--ink); }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  svg .hi { fill: none; stroke: var(--accent); stroke-width: 2; }
+  svg .wire { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .dimt { fill: var(--dim); }
+  svg .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps > li { margin: 8px 0; }
+  .toc { background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 10px 18px; }
+  .toc ol { margin: 6px 0; }
+  .screen { background:#0b0f14; color:#cfe3d0; border-radius:6px; padding:12px 14px; font:13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre; overflow-x:auto; border:1px solid #2a3440; }
+  .screen .sel { background:#cfe3d0; color:#0b0f14; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--line); border-radius:10px; padding:0 8px; color:var(--dim); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Installing Proxmox VE on a ZT400, ZT600 or ZT800</h1>
+<p class="lede">From a blank USB stick to a Proxmox host ready for the IoT Traffic Simulator. The steps are the same on all three models; where a model differs, the step says so.</p>
+
+<div class="warn"><b>Versions change.</b> Proxmox VE versions, installer screens and BIOS menus change over time. If a step on your screen looks different, check the <a href="https://pve.proxmox.com/pve-docs/">current Proxmox VE documentation</a>.</div>
+
+<p>If your unit came to you with Proxmox and the simulator already on it, go straight to <a href="#staged">section 10</a>: it says what is on the unit and where to look.</p>
+
+<p>Once Proxmox is running, continue with the <a href="GETTING-STARTED.html">getting-started guide</a>, which imports the simulator image and runs the demo.</p>
+
+<div class="stop"><b>This erases the appliance.</b>
+Installing Proxmox wipes the internal SSD, including the Zero Trust Branch software the unit shipped with. Make sure you have the ZTB install ISO for this model (and any licence or provisioning details) before you start, in case the unit ever has to go back to being a ZTB appliance.</div>
+
+<div class="toc">
+<b>Steps</b>
+<ol>
+  <li><a href="#need">What you need</a></li>
+  <li><a href="#usb">Make the USB installer</a></li>
+  <li><a href="#cable">Cable up and open the console</a></li>
+  <li><a href="#bios">BIOS settings</a></li>
+  <li><a href="#boot">Boot the installer</a></li>
+  <li><a href="#install">Run the Proxmox install</a></li>
+  <li><a href="#first">First login and clean-up</a></li>
+  <li><a href="#sim">Get it ready for the simulator</a></li>
+  <li><a href="#trouble">If something goes wrong</a></li>
+  <li><a href="#staged">A unit that arrives already set up</a></li>
+</ol>
+</div>
+
+<figure>
+<svg viewBox="0 0 860 120" role="img" aria-label="The process in six stages">
+  <g>
+    <rect class="box" x="4" y="30" width="124" height="60" rx="6"/><text x="66" y="56" text-anchor="middle">1. Download</text><text class="dimt" x="66" y="74" text-anchor="middle">ISO + checksum</text>
+    <rect class="box" x="150" y="30" width="124" height="60" rx="6"/><text x="212" y="56" text-anchor="middle">2. Write USB</text><text class="dimt" x="212" y="74" text-anchor="middle">Etcher or dd</text>
+    <rect class="box" x="296" y="30" width="124" height="60" rx="6"/><text x="358" y="56" text-anchor="middle">3. Console</text><text class="dimt" x="358" y="74" text-anchor="middle">serial, 115200</text>
+    <rect class="box" x="442" y="30" width="124" height="60" rx="6"/><text x="504" y="56" text-anchor="middle">4. BIOS</text><text class="dimt" x="504" y="74" text-anchor="middle">UEFI, VT-x, USB</text>
+    <rect class="box" x="588" y="30" width="124" height="60" rx="6"/><text x="650" y="56" text-anchor="middle">5. Install</text><text class="dimt" x="650" y="74" text-anchor="middle">text installer</text>
+    <rect class="box" x="734" y="30" width="122" height="60" rx="6"/><text x="795" y="56" text-anchor="middle">6. Web UI</text><text class="dimt" x="795" y="74" text-anchor="middle">https://…:8006</text>
+    <path class="wire" d="M128 60h22M274 60h22M420 60h22M566 60h22M712 60h22"/>
+  </g>
+</svg>
+<figcaption>About 45 minutes end to end; the install itself is under ten.</figcaption>
+</figure>
+
+<h2 id="need">1. What you need</h2>
+
+<div class="scroll"><table>
+<tr><th>Item</th><th>Notes</th></tr>
+<tr><td>USB stick, 4 GB or larger</td><td>Everything on it is erased. The ISO is about 1.8 GB.</td></tr>
+<tr><td>RJ45 console cable + USB serial adapter</td><td>The light-blue "Cisco style" rollover cable. Many come with the USB adapter built in. This is how you see the screen: these units are driven over a serial console, not a monitor. (The ZT400 also has a DisplayPort output; see the hardware table below.)</td></tr>
+<tr><td>A laptop</td><td>To write the USB stick and to be the console. The commands below are for a Mac.</td></tr>
+<tr><td>One network cable to the lab switch</td><td>Plug in <b>only one</b> network port for the install. It makes choosing the management port trivial (step 6).</td></tr>
+<tr><td>An address plan</td><td>Hostname, IP address, gateway and DNS for the new host. A DHCP reservation plus a DNS name works well.</td></tr>
+<tr><td>The ZTB ISO for this model</td><td>Your way back, and what you install as a VM afterwards if the ZTB is to run on this same host. See the red box above.</td></tr>
+</table></div>
+
+<h3>What the hardware is</h3>
+<p>The exact CPU, memory and disk depend on the build that was ordered.</p>
+<div class="scroll"><table>
+<tr><th></th><th>ZT400</th><th>ZT600</th><th>ZT800</th></tr>
+<tr><th>Lanner model</th><td>NCA-1040A</td><td>NCA-1513E</td><td>NCA-1515A</td></tr>
+<tr><th>CPU</th><td>Intel Atom x6413E "Elkhart Lake", 4 cores</td><td>Intel Atom C3000 "Denverton", 4 cores (C3558)</td><td>Intel Atom C3758 "Denverton", 8 cores</td></tr>
+<tr><th>Memory</th><td>16 GB</td><td>16 GB</td><td>32 GB</td></tr>
+<tr><th>Network ports</th><td>4 × 1 GbE (Intel)</td><td>6 × 1 GbE</td><td>8: 6 × 1 GbE RJ45 and 2 × 1 Gb SFP (4 × Intel I350, 4 × Intel X553)</td></tr>
+<tr><th>Internal storage</th><td>256 GB class (a 240 GB SATA SSD)</td><td>256 GB class</td><td>512 GB class (a 480 GB SATA SSD)</td></tr>
+<tr><th>Console</th><td>RJ45 serial, 115200, and a DisplayPort video output</td><td>RJ45 serial</td><td>RJ45 serial, 115200</td></tr>
+<tr><th>BIOS</th><td>AMI, UEFI boot, Secure Boot off</td><td>AMI</td><td>AMI, UEFI boot, Secure Boot off</td></tr>
+</table></div>
+<p>Two things follow from this:</p>
+<ul>
+  <li><b>The ZT600 is the ZT800's smaller sibling:</b> the same board family and BIOS style, with less memory and fewer ports. Every step here is the same on both.</li>
+  <li><b>The ZT400 is a different, smaller platform,</b> and the steps are still the same: the same AMI BIOS style, four network ports (labelled 1 to 4 on the case) and a DisplayPort socket. If you have a DisplayPort monitor and a USB keyboard to hand, you can use those instead of the serial cable and pick the plain <b>Terminal UI</b> installer entry in step 5. Run the checks in step 7 to confirm this table for your unit.</li>
+</ul>
+
+<div class="note"><b>How many simulated devices fit</b>
+Each simulator VM is given 256 MB of RAM and 1 vCPU. Running, it uses about 190 MB of the host's memory, about 1 % of one processor core, and about 110 MB of disk as a linked clone. The processor figure is for a template made as in section 8, without the USB pointer device that Proxmox adds to a VM by default; with that device a simulator VM takes more than twice the processor time. The ZTB can run as a VM on the same host, on any of the three models, or stay a separate appliance; as a VM it takes about 8 GB and 4 vCPUs. Two ZTBs as a high-availability pair take twice that, about 16 GB and 8 vCPUs: all the memory a ZT400 or a ZT600 has, so a pair is recommended on a ZT800 only. There its 8 vCPUs are as many as the unit has cores, so the devices share the processor with the pair. Planning estimates:
+<div class="scroll"><table>
+<tr><th>Simulated devices, about</th><th>ZT400</th><th>ZT600</th><th>ZT800</th></tr>
+<tr><th>The host runs only the simulator</th><td>35</td><td>45</td><td>100</td></tr>
+<tr><th>One ZTB runs on the same host as a VM</th><td>15</td><td>15</td><td>80</td></tr>
+<tr><th>Two ZTBs run on the same host as VMs (a high-availability pair)</th><td>not recommended</td><td>not recommended</td><td>45</td></tr>
+</table></div>
+On the 16 GB units memory is the limit, with or without a ZTB VM; the ZT400's figure is the more cautious of the two. Section 8 covers both layouts. The Orchestrator's Host tab reads the real limits from the host before it deploys.
+<p><b>Caveats.</b> The recommended provisioning of a ZTB VM is 8 GB of memory, and the estimates above count it so. A ZTB VM has been shown to run in 4 GB, which is for a lab or a test only. With 4 GB each, a pair could run on a ZT600, and perhaps on a ZT400: it then takes the memory that one ZTB VM takes at 8 GB, so about 15 devices fit beside it, and the pair's 8 vCPUs share the unit's 4 cores with them. For any deployment with more than one ZTB the recommendation remains a ZT800, or two ZT400s or ZT600s with one ZTB on each.</p></div>
+
+<h2 id="usb">2. Make the USB installer</h2>
+
+<h3>2.1 Download the ISO</h3>
+<ol class="steps">
+  <li>Go to <a href="https://www.proxmox.com/en/downloads">proxmox.com/en/downloads</a> and open <b>Proxmox Virtual Environment → ISO Images</b>.</li>
+  <li>Download the newest <b>Proxmox VE ISO Installer</b>. When this was written that was <b>9.3-1</b> (about 1.8 GB). If the page shows a newer one, take it.</li>
+  <li>Copy the <b>SHA256SUM</b> shown beside the download.</li>
+  <li>Check the file. In Terminal:
+<pre><code>shasum -a 256 ~/Downloads/proxmox-ve_*.iso</code></pre>
+  The long number it prints must match the one on the download page exactly. If it does not, download again.</li>
+</ol>
+
+<h3>2.2 Write it to the stick</h3>
+<p><b>Easy way: balenaEtcher.</b> Install <a href="https://etcher.balena.io/">balenaEtcher</a>, choose the ISO, choose the USB stick, press Flash. It verifies the result for you.</p>
+<p><b>Terminal way</b>, if you prefer:</p>
+<ol class="steps">
+  <li>Plug in the stick and find it:
+<pre><code>diskutil list external</code></pre>
+  Look for the entry whose size matches the stick, for example <code>/dev/disk4</code>.</li>
+  <li>Unmount it and write the image. Replace <code>disk4</code> with yours, and note the <code>r</code> in <code>rdisk4</code> (it is much faster):
+<pre><code>diskutil unmountDisk /dev/disk4
+sudo dd if=~/Downloads/proxmox-ve_9.3-1.iso of=/dev/rdisk4 bs=4m status=progress
+sync
+diskutil eject /dev/disk4</code></pre></li>
+</ol>
+<div class="stop"><b>Check the disk number twice.</b> <code>dd</code> overwrites whatever disk you name, without asking. <code>diskutil list external</code> only shows external disks, which is why the step above uses it.</div>
+<p>Afterwards macOS may say the disk is not readable. That is expected; press <b>Ignore</b> or <b>Eject</b>.</p>
+<div class="note"><b>Do not use a "multi-boot" stick</b> such as Ventoy for this. They often work, but when the installer is driven over a serial console they add a second boot menu that may not show up on it.</div>
+
+<h2 id="cable">3. Cable up and open the console</h2>
+
+<figure>
+<svg viewBox="0 0 860 250" role="img" aria-label="Cabling: laptop to console port, USB stick, one network cable">
+  <rect class="box" x="250" y="60" width="360" height="110" rx="8"/>
+  <text x="430" y="52" text-anchor="middle">The unit (front or rear ports)</text>
+  <rect class="hi" x="272" y="92" width="52" height="40" rx="3"/><text x="298" y="150" text-anchor="middle" class="mono">CONSOLE</text>
+  <rect class="hi" x="346" y="98" width="40" height="28" rx="3"/><text x="366" y="150" text-anchor="middle" class="mono">USB</text>
+  <g>
+    <rect class="box" x="412" y="96" width="26" height="32" rx="2"/><rect class="hi" x="444" y="96" width="26" height="32" rx="2"/><rect class="box" x="476" y="96" width="26" height="32" rx="2"/><rect class="box" x="508" y="96" width="26" height="32" rx="2"/><rect class="box" x="540" y="96" width="26" height="32" rx="2"/><rect class="box" x="572" y="96" width="26" height="32" rx="2"/>
+    <text x="505" y="150" text-anchor="middle" class="mono">NETWORK PORTS</text>
+  </g>
+  <rect class="box" x="20" y="80" width="150" height="70" rx="8"/><text x="95" y="110" text-anchor="middle">Laptop</text><text class="dimt" x="95" y="128" text-anchor="middle">terminal at 115200</text>
+  <path class="wire" d="M170 112 H272"/><text class="dimt" x="221" y="104" text-anchor="middle">console cable</text>
+  <rect class="box" x="336" y="196" width="60" height="26" rx="4"/><text x="366" y="214" text-anchor="middle" class="mono">USB stick</text>
+  <path class="wire" d="M366 196 V126"/>
+  <rect class="box" x="690" y="80" width="150" height="70" rx="8"/><text x="765" y="110" text-anchor="middle">Network switch</text><text class="dimt" x="765" y="128" text-anchor="middle">one cable only</text>
+  <path class="wire" d="M690 112 H640 V190 H457 V128"/>
+</svg>
+<figcaption>Port positions differ between models; go by the labels on the case. Use one network port now and add the others after the install.</figcaption>
+</figure>
+
+<ol class="steps">
+  <li>With the unit <b>powered off</b>, connect the console cable from the port marked <b>CONSOLE</b> (an RJ45 socket, usually with a different colour or outline than the network ports) to the laptop.</li>
+  <li>Find the serial adapter on the Mac:
+<pre><code>ls /dev/tty.usb*</code></pre>
+  You should see something like <code>/dev/tty.usbserial-A50285BI</code>. If nothing is listed, the adapter needs its driver (FTDI, Prolific or CH340, named on the adapter).</li>
+  <li>Open the console at <b>115200 baud, 8 data bits, no parity, 1 stop bit</b>:
+<pre><code>screen /dev/tty.usbserial-A50285BI 115200</code></pre>
+  To leave <code>screen</code> later: <kbd>Ctrl</kbd>+<kbd>A</kbd>, then <kbd>K</kbd>, then <kbd>Y</kbd>.</li>
+  <li>Make the terminal window large, at least 100 columns by 30 rows. The installer draws full-screen forms and a small window cuts them off.</li>
+  <li>Plug in the USB stick and one network cable. Do not power on yet.</li>
+</ol>
+<div class="note"><b>Why 115200?</b> It is the Lanner default. If you get a screen of random characters, the speed is wrong: try 9600, 38400 and 57600 in that order.</div>
+
+<h2 id="bios">4. BIOS settings</h2>
+<ol class="steps">
+  <li>Power on and watch the console. As soon as text appears, press <kbd>Del</kbd> repeatedly; if that does nothing on your terminal, press <kbd>Tab</kbd> or <kbd>Esc</kbd>. One of these opens the AMI setup screen on Lanner boards.</li>
+  <li>If the unit asks for a BIOS password you do not have, stop here; that needs the vendor.</li>
+  <li>Move with the arrow keys, change values with <kbd>Enter</kbd> or <kbd>+</kbd>/<kbd>-</kbd>. Check these and change only what differs:</li>
+</ol>
+
+<div class="scroll"><table>
+<tr><th>Setting</th><th>Where it usually is</th><th>Set to</th><th>Why</th></tr>
+<tr><td>Intel Virtualization Technology (VT-x)</td><td>Advanced → CPU Configuration</td><td><b>Enabled</b></td><td>Without it Proxmox cannot run VMs at full speed. This is the one that matters.</td></tr>
+<tr><td>VT-d</td><td>Advanced, or Chipset / IntelRCSetup</td><td>Enabled if offered</td><td>Only needed to hand a physical network port straight to a VM. Harmless to turn on.</td></tr>
+<tr><td>Boot mode</td><td>Boot</td><td><b>UEFI</b> (CSM / Legacy off)</td><td>It also matters later: the ZTB ISO only boots under UEFI.</td></tr>
+<tr><td>Secure Boot</td><td>Security → Secure Boot</td><td><b>Disabled</b></td><td>Proxmox can run with it on, but there is no benefit here.</td></tr>
+<tr><td>Console Redirection</td><td>Advanced → Serial Port Console Redirection</td><td>Enabled, 115200, VT100+ or ANSI</td><td>You are using it right now, so it is already on. Leave it.</td></tr>
+<tr><td>Restore on AC Power Loss</td><td>Advanced or Chipset</td><td>Power On</td><td>Optional. The box comes back by itself after a power cut.</td></tr>
+<tr><td>Watchdog timer</td><td>Advanced, if present</td><td>Disabled</td><td>Optional. Some appliance BIOSes reboot the unit if the vendor OS does not check in.</td></tr>
+</table></div>
+
+<ol class="steps" start="4">
+  <li>Go to the <b>Save &amp; Exit</b> page. Choose <b>Save Changes</b> (not "and Exit").</li>
+  <li>On the same page, under <b>Boot Override</b>, pick the entry that starts with <b>UEFI:</b> and names your USB stick. The unit boots from the stick this once, and the normal boot order stays untouched.</li>
+</ol>
+<div class="note"><b>No Boot Override list?</b> Go to the <b>Boot</b> page, set <b>Boot Option #1</b> to the UEFI USB entry, then Save &amp; Exit. Remember to pull the stick when the install finishes, or it will boot the installer again.</div>
+
+<h2 id="boot">5. Boot the installer</h2>
+<p>A few seconds after the BIOS hands over, the Proxmox boot menu appears on the console:</p>
+<div class="screen">              Proxmox VE (PVE 9.3-1) - https://www.proxmox.com/
+
+   Install Proxmox VE (Graphical)
+   Install Proxmox VE (Terminal UI)
+<span class="sel">   Install Proxmox VE (Terminal UI, Serial Console)                        </span>
+   Advanced Options                                                         &gt;
+</div>
+<ol class="steps">
+  <li>Press the down arrow to <b>Install Proxmox VE (Terminal UI, Serial Console)</b> and press <kbd>Enter</kbd>. You have a few seconds before it starts the first entry by itself.</li>
+  <li>Wait. The console shows kernel messages for a minute or so, then the first installer form.</li>
+</ol>
+<div class="warn"><b>Pick the Serial Console entry, not the first one.</b> "Graphical" draws on a monitor these units do not have, and the console simply goes quiet. If that happens, power-cycle and try again. The Serial Console entry also sets the installed system up to keep using the serial port (<code>console=ttyS0,115200</code>).</div>
+
+<h2 id="install">6. Run the Proxmox install</h2>
+<p>The text installer is a series of forms. <kbd>Tab</kbd> moves between fields and buttons, <kbd>Enter</kbd> presses a button, the arrow keys move in lists.</p>
+
+<div class="scroll"><table>
+<tr><th>Form</th><th>What to enter</th></tr>
+<tr><td>Licence</td><td><b>I agree</b>.</td></tr>
+<tr><td>Target harddisk</td><td>The internal SSD (<code>/dev/sda</code>; the installer shows its size, a little under the figure in the hardware table). <b>Not</b> the USB stick; go by the size. Leave the filesystem at <b>ext4</b>. That creates the two storages the simulator expects: <code>local</code> (ISOs, backups) and <code>local-lvm</code> (VM disks).</td></tr>
+<tr><td>Location and time zone</td><td>Country, time zone, keyboard layout.</td></tr>
+<tr><td>Password and email</td><td>The <code>root</code> password for this host, twice, and an email address for alerts. Store the password in your password manager.</td></tr>
+<tr><td>Management network</td><td>See below.</td></tr>
+<tr><td>Summary</td><td>Read it once, leave "Automatically reboot after successful installation" ticked, choose <b>Install</b>.</td></tr>
+</table></div>
+
+<h3>The management network form</h3>
+<div class="screen"> Management interface   <span class="sel"> enp10s0f0 - 00:90:0b:xx:xx:xx (igb/ixgbe)  UP </span>
+ Hostname (FQDN)        zt600-pve.example.com
+ IP address (CIDR)      192.0.2.60/24
+ Gateway address        192.0.2.1
+ DNS server address     192.0.2.1
+</div>
+<ul>
+  <li><b>Management interface:</b> the list shows every network port with its name and whether it has link. Because only one cable is plugged in, exactly one says <b>UP</b>. Choose that one.</li>
+  <li><b>Hostname (FQDN):</b> a full name with a domain, for example <code>zt600-pve.example.com</code>. The part before the first dot becomes the Proxmox <b>node name</b>, and renaming a node later is fiddly.</li>
+  <li><b>IP address, gateway, DNS:</b> from your address plan. If DHCP answered, the form is pre-filled with what it got; keep it only if that address is reserved for this unit. Proxmox always saves it as a fixed address.</li>
+</ul>
+<div class="stop"><b>Do not let the node be called <code>pve</code>.</b> That is the installer's default and it is also the name of the first node of a typical Proxmox cluster, so a host called <code>pve</code> is easily mistaken for one that is already in use. Give each host a name of its own, for example one that names the hardware: <code>zt600-pve</code>.</div>
+
+<h3>Finish</h3>
+<ol class="steps">
+  <li>The install takes five to ten minutes. When it says it is rebooting, <b>pull the USB stick</b>.</li>
+  <li>The console shows the unit start from the SSD and ends at a login prompt with a banner:
+<div class="screen">Welcome to the Proxmox Virtual Environment. Please use your web browser to
+configure this server - connect to:
+
+  https://192.0.2.60:8006/
+
+zt600-pve login:</div></li>
+</ol>
+
+<h2 id="first">7. First login and clean-up</h2>
+<ol class="steps">
+  <li>On the laptop, open <code>https://&lt;the address&gt;:8006</code>. The browser warns about the certificate (it is self-signed); continue.</li>
+  <li>Log in as <code>root</code>, realm <b>Linux PAM standard authentication</b>, with the password you set.</li>
+  <li>Dismiss the "No valid subscription" notice. It is expected without a paid subscription.</li>
+  <li>Switch the package sources to the free repository, so updates work. In the web UI: select the node → <b>Updates → Repositories</b>.
+    <ul>
+      <li>Select each row marked <b>enterprise</b> (there are two: <code>pve-enterprise</code> and the Ceph one) and press <b>Disable</b>.</li>
+      <li>Press <b>Add</b>, choose <b>No-Subscription</b>, press Add.</li>
+    </ul></li>
+  <li>Node → <b>Updates</b> → <b>Refresh</b>, then <b>Upgrade</b>. Reboot the node afterwards if a new kernel was installed (it says so at the end).</li>
+  <li>Node → <b>Shell</b>, and confirm the basics:
+<pre><code>pveversion                         # pve-manager/9.x
+hostname                           # zt600-pve, not pve
+dmidecode -t system | grep -E "Manufacturer|Product"
+lscpu | grep -E "Model name|^CPU\(s\)|Virtualization"
+free -g | sed -n 2p
+pvesm status                       # local and local-lvm, both active
+cat /proc/cmdline                  # should contain console=ttyS0,115200</code></pre></li>
+</ol>
+<div class="good"><b>You have a working Proxmox host at this point.</b> Everything below is specific to the simulator demo.</div>
+
+<h2 id="sim">8. Get it ready for the simulator</h2>
+
+<h3>8.0 The ZTB on this host, or outside it</h3>
+<p><b>The simulator works either way.</b> Whether the ZTB (or any other controller) runs as a VM on this host or is a separate appliance makes no difference to the devices, the Orchestrator or the demo. What differs is the networking on this host.</p>
+<div class="scroll"><table>
+<tr><th></th><th>A. ZTB as a VM on this host</th><th>B. ZTB is a separate appliance</th></tr>
+<tr><th>Hardware</th><td>Any of the three models for one ZTB VM; a ZT800 for two as a high-availability pair (the caveats in section 1 say what a lab can do with less)</td><td>Any of the three models</td></tr>
+<tr><th>What runs here</th><td>ZTB VM, Orchestrator, simulator devices</td><td>Orchestrator and simulator devices only</td></tr>
+<tr><th>Zones</th><td>Internal bridges with no physical port; the ZTB VM has a leg in each</td><td>Each zone's bridge needs a way out to the ZTB: its own physical port, or a VLAN on a shared port</td></tr>
+<tr><th>Simulated devices that fit</th><td>fewer: a ZTB VM takes about 8 GB and 4 vCPUs, a pair of two twice that (estimates in section 1)</td><td>more: the host runs only the simulator</td></tr>
+<tr><th>Networking to do</th><td>Little: three internal bridges (8.1)</td><td>More, and it depends on your network</td></tr>
+</table></div>
+<p>Every setting the ZTB's VM needs, and the steps to make it, are in <a href="ZTB-ON-PROXMOX-GUIDE.html">The ZTB as a VM on Proxmox</a>.</p>
+<p>Section 8.1 describes shape A. <b>Shape B is more work, and that work is yours:</b> each zone has to reach the appliance, over its own physical port or a VLAN, with the cabling, addressing and routing that go with it. That design follows from your network, not from the simulator, so this guide does not prescribe one: work it out for your environment and set Proxmox up to match. The starting point is the same bridges as in 8.1, each given a port: either set <b>Bridge ports</b> to a spare physical port cabled to the ZTB, or tick <b>VLAN aware</b> on one bridge and give each zone its VLAN tag. The Orchestrator writes the tag on each simulator VM's network card for you: the <b>VLAN tag</b> field of <b>Deploy a zone</b> for a new zone, and <b>Set VLAN tag in Proxmox</b> in <b>Simulator VMs</b> for a VM or a zone that is already deployed.</p>
+
+<h3>8.1 Bridges</h3>
+<p>The installer made one bridge, <code>vmbr0</code>, on the management port: that is the network the host is managed on. The demo also uses internal bridges with no physical port, which the ZTB VM routes between: <code>vmbr1</code>, <code>vmbr2</code>, <code>vmbr3</code>.</p>
+
+<figure>
+<svg viewBox="0 0 860 300" role="img" aria-label="Bridge layout: vmbr0 to the lab, vmbr1 to vmbr3 internal, ZTB VM joining them">
+  <rect class="box" x="20" y="20" width="820" height="260" rx="10"/>
+  <text x="36" y="44">Proxmox host (zt600-pve)</text>
+  <rect class="hi" x="40" y="70" width="170" height="44" rx="6"/><text x="125" y="97" text-anchor="middle" class="mono">vmbr0 — lab network</text>
+  <rect class="box" x="40" y="140" width="170" height="36" rx="6"/><text x="125" y="163" text-anchor="middle" class="mono">vmbr1 — internal</text>
+  <rect class="box" x="40" y="186" width="170" height="36" rx="6"/><text x="125" y="209" text-anchor="middle" class="mono">vmbr2 — internal</text>
+  <rect class="box" x="40" y="232" width="170" height="36" rx="6"/><text x="125" y="255" text-anchor="middle" class="mono">vmbr3 — internal</text>
+  <rect class="box" x="300" y="130" width="150" height="100" rx="8"/><text x="375" y="172" text-anchor="middle">ZTB VM</text><text class="dimt" x="375" y="192" text-anchor="middle">the controller</text>
+  <path class="wire" d="M210 92 H375 V130"/><path class="wire" d="M210 158 H300"/><path class="wire" d="M210 204 H300"/><path class="wire" d="M210 250 H375 V230"/>
+  <rect class="box" x="540" y="62" width="280" height="56" rx="8"/><text x="680" y="86" text-anchor="middle">Orchestrator + simulator devices</text><text class="dimt" x="680" y="104" text-anchor="middle">on vmbr0 today</text>
+  <path class="wire" d="M210 82 H540"/>
+  <rect class="box" x="540" y="150" width="280" height="110" rx="8"/><text x="680" y="176" text-anchor="middle">Simulator devices per zone</text><text class="dimt" x="680" y="196" text-anchor="middle">one zone per internal bridge;</text><text class="dimt" x="680" y="214" text-anchor="middle">they reach the outside only through</text><text class="dimt" x="680" y="232" text-anchor="middle">the ZTB VM (the conduit)</text>
+  <path class="wire" d="M450 180 H540"/>
+  <path class="wire" d="M40 92 H4"/><text class="dimt" x="30" y="62" text-anchor="middle">to switch</text>
+</svg>
+<figcaption>Shape A. Internal bridges have no physical port.</figcaption>
+</figure>
+
+<p>Create each internal bridge in the web UI: node → <b>System → Network → Create → Linux Bridge</b>. Set the name (<code>vmbr1</code>), leave <b>Bridge ports</b>, address and gateway empty, tick <b>Autostart</b> and <b>VLAN aware</b>, press Create. Repeat for <code>vmbr2</code> and <code>vmbr3</code>, then press <b>Apply Configuration</b>.</p>
+<p>The result in <code>/etc/network/interfaces</code> looks like this for each one:</p>
+<pre><code>auto vmbr1
+iface vmbr1 inet manual
+        bridge-ports none
+        bridge-stp off
+        bridge-fd 0
+        bridge-vlan-aware yes
+        bridge-vids 2-4094</code></pre>
+<p>VLAN aware lets a VM's network card carry a VLAN tag on the bridge, which the Orchestrator's Deploy a zone can set for a zone. A bridge without it works as before for devices with no tag.</p>
+
+<h3>8.2 Pool, template and the Orchestrator's token</h3>
+<ol class="steps">
+  <li><b>Pool:</b> Datacenter → <b>Permissions → Pools → Create</b>, name <code>IoT-OT</code>. Every simulator VM goes in it.</li>
+  <li><b>Firewall:</b> leave the Proxmox firewall off at datacenter level. The demo's enforcement is the ZTB's job (or that of whichever controller you use).</li>
+  <li><b>Template:</b> copy the simulator image to the host and make a template from it. The two deployment guides show every step (<a href="DEPLOY-TERMINAL.html">from a terminal</a>, or <a href="DEPLOY-WEB.html">with only the web interface</a>); the short form, run on the host, is:
+<pre><code>qm create 799 --name iotsim-template --memory 256 --cores 1 \
+   --net0 virtio,bridge=vmbr0 --scsihw virtio-scsi-single --ostype l26 \
+   --agent enabled=1 --serial0 socket --tablet 0 --pool IoT-OT
+qm set 799 --scsi0 local-lvm:0,import-from=/var/tmp/iotsim-&lt;version&gt;.qcow2
+qm set 799 --boot order=scsi0
+qm template 799</code></pre>
+  <b>Never start VM 799 before the last line.</b> A template that has been started once gives every clone the same web certificate, and the Orchestrator then treats them as one device.</li>
+  <li><b>Orchestrator:</b> clone the template once, start it, and choose the Orchestrator role in its setup wizard.</li>
+  <li><b>API token for the Orchestrator's Host tab:</b> the Orchestrator has its own instructions page for this; open its Host tab and follow the <b>How to make the API token</b> link. It walks through a role, a user and a token limited to the pool, the storage, the template and the bridges.</li>
+</ol>
+
+
+<h2 id="trouble">9. If something goes wrong</h2>
+<div class="scroll"><table>
+<tr><th>What you see</th><th>Likely cause</th><th>What to do</th></tr>
+<tr><td>Nothing on the console at power-on</td><td>Wrong port, wrong cable, or wrong device name on the laptop</td><td>Check the cable is in CONSOLE and not a network port. Re-run <code>ls /dev/tty.usb*</code>. A plain network cable does not work as a console cable.</td></tr>
+<tr><td>Random characters</td><td>Wrong speed</td><td>Reopen at 9600, 38400 or 57600.</td></tr>
+<tr><td>BIOS text appears, then the console goes silent after choosing an installer entry</td><td>The Graphical entry was started</td><td>Power-cycle, and choose <b>Terminal UI, Serial Console</b>.</td></tr>
+<tr><td>The unit boots straight into the ZTB software</td><td>It did not boot from the stick</td><td>Back into the BIOS → Save &amp; Exit → Boot Override → the UEFI USB entry. If the stick is not listed, rewrite it and try another USB port.</td></tr>
+<tr><td>The stick is listed only without "UEFI:"</td><td>The stick was written by a tool that changed its layout</td><td>Rewrite it with Etcher or <code>dd</code> exactly as in step 2.</td></tr>
+<tr><td>Installer forms are cut off or overlap</td><td>Terminal window too small</td><td>Enlarge it to at least 100×30 and press <kbd>Ctrl</kbd>+<kbd>L</kbd>, or restart the installer.</td></tr>
+<tr><td>"No network interfaces found" or the wrong count of ports</td><td>A network chip the installer kernel does not know</td><td>Unlikely on these units: their Intel network chips work out of the box. Note the exact message and check the Proxmox documentation or the unit's supplier.</td></tr>
+<tr><td>Installs fine, but nothing on the console after reboot and the web UI answers</td><td>The installed system is not using the serial port</td><td>Not urgent, since the web UI works. In the node's shell: edit <code>/etc/default/grub</code>, set <code>GRUB_CMDLINE_LINUX_DEFAULT="quiet console=ttyS0,115200"</code>, run <code>update-grub</code>, reboot.</td></tr>
+<tr><td>Web UI does not answer</td><td>Wrong port chosen as management interface, or address clash</td><td>Log in on the console as root. <code>ip -br link</code> shows which port has link; put that port name in <code>bridge-ports</code> of <code>vmbr0</code> in <code>/etc/network/interfaces</code>, then <code>ifreload -a</code>.</td></tr>
+<tr><td>VMs will not start: "KVM virtualisation configured, but not available"</td><td>VT-x is off in the BIOS</td><td>Step 4, first row.</td></tr>
+</table></div>
+
+<h2 id="staged">10. A unit that arrives already set up</h2>
+<p>A unit can be prepared before it reaches you, from an installer stick or over the network: Proxmox VE installed and updated, the bridges, the pool, the token, the simulator's template and one Orchestrator, all in place. Sections 2 to 8 are then already done. Cable port 1 to a network with DHCP, power the unit on, and sign in as <code>root</code> with the password on the sticker on the box, in the web interface (<code>https://&lt;the unit's address&gt;:8006</code>) or on the serial console, which shows the unit's address above the login prompt. If you do not know the address, <a href="#find">section 10.7</a> finds it; <a href="#address">section 10.6</a> is about giving the unit a fixed one.</p>
+
+<h3>10.1 Where the unit describes itself</h3>
+<div class="scroll"><table>
+<tr><th>Where</th><th>What it tells you</th></tr>
+<tr><td>The node's <b>Notes</b> panel (web interface: the node, then Notes)</td><td>Which rear port is which interface and bridge, how the unit gets its address and how to give it a fixed one, the pool, the token's name and the template's number. No passwords.</td></tr>
+<tr><td><code>/root/iotsim-credentials.txt</code></td><td>Everything needed to sign in, in one sheet; the table below. <b>Keep it private.</b></td></tr>
+<tr><td>The greeting after signing in on the console or in the Shell</td><td>Two lines that point to the sheet and to the log.</td></tr>
+<tr><td><code>/var/log/iotsim-stage.log</code></td><td>What the preparation did, step by step, with the time of each. The place to look if something on the unit is not as described here.</td></tr>
+</table></div>
+
+<h3>10.2 The files in root's home folder</h3>
+<div class="scroll"><table>
+<tr><th>File</th><th>What it is</th><th>When you need it</th></tr>
+<tr><td><code>iotsim-credentials.txt</code></td><td>The credentials sheet. Sections: finding the unit (the management port's hardware address, for a DHCP reservation); Proxmox VE (address, user, password); the Orchestrator (address, password); the API token (ID, secret, the host certificate's fingerprint, what the token may touch); the Orchestrator's target (node, pool, storage, template, VM numbers); a ZTB appliance on this unit; the SSH key of whoever prepared the unit, and how to remove it.</td><td>At first sign-in, and whenever the Orchestrator has to be connected to the host again. The addresses in it are those of the day it was written; they change with the network.</td></tr>
+<tr><td><code>pve-post-install.sh</code></td><td>The clean-up and update step of section 7 as a script: the free package source, the subscription notice, all updates.</td><td>Only if the unit was prepared without internet access; its Notes then say that the updates were skipped. With internet access, run <code>bash /root/pve-post-install.sh</code> and restart the unit.</td></tr>
+<tr><td><code>pve-node-notes.sh</code></td><td>Writes the node's Notes panel from what it finds on the unit: model, hardware, the port table.</td><td>After you have changed a bridge or moved the management port, so that the port table is right again: <code>bash /root/pve-node-notes.sh</code>. It replaces the Notes; text of your own in that panel is lost.</td></tr>
+</table></div>
+
+<h3>10.3 Two commands the preparation adds</h3>
+<div class="scroll"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>pve-set-address</code></td><td>Gives the unit a fixed address, or puts it back on DHCP, and keeps the host's own records in step: <code>pve-set-address static &lt;address&gt;/&lt;prefix&gt; &lt;gateway&gt; [dns]</code>, <code>pve-set-address dhcp</code>, <code>pve-set-address show</code>. Use it in place of System → Network (<a href="#address">section 10.6</a> says why). If the address changes, enter the new one on the Orchestrator's Host tab under Connection, test, and trust the certificate again.</td></tr>
+<tr><td><code>ztb-create</code></td><td>Makes a VM with the settings the ZTB's installer needs. <code>ztb-create --help</code> lists the options. The ZTB's own set-up and its activation stay yours, on the VM's console. Every setting it makes is in <a href="ZTB-ON-PROXMOX-GUIDE.html">The ZTB as a VM on Proxmox</a>.</td></tr>
+</table></div>
+
+<h3>10.4 What is on the unit, and what differs between the two ways of preparing it</h3>
+<div class="scroll"><table>
+<tr><th></th><th>Prepared from the stick</th><th>Prepared over the network</th></tr>
+<tr><th>Proxmox VE, updated; the management port on DHCP; every other port as a bridge that carries VLANs</th><td>yes</td><td>yes</td></tr>
+<tr><th>Pool <code>IoT-OT</code>, the Orchestrator's token and role</th><td>yes</td><td>yes</td></tr>
+<tr><th>Template (VM 799) and one Orchestrator (VM 700), connected to the host</th><td>yes</td><td>yes</td></tr>
+<tr><th>The simulator's install ISO under ISO Images</th><td>yes</td><td>yes</td></tr>
+<tr><th>Simulated devices</th><td>none; you deploy them from the Orchestrator</td><td>none; you deploy them from the Orchestrator</td></tr>
+<tr><th>The unit's name</th><td>the model and the last four characters of port 1's hardware address, for example <code>zt400-6548</code></td><td>the same, unless a name was chosen for it</td></tr>
+<tr><th>A ZTB VM</th><td>none. The sheet's ZTB section says how to make one with <code>ztb-create</code></td><td>may already be there as VM 100: made, switched off, not starting with the unit, the ZTB's installer attached and under ISO Images. Start it when you want to install the ZTB. The sheet's ZTB section still describes making one</td></tr>
+<tr><th>The sheet's first lines</th><td>"Staged … from the installer stick"</td><td>the same words; the sheet does not tell the two apart</td></tr>
+</table></div>
+<p>Three things are not on a sheet and worth knowing. <b>The SSH key of whoever prepared the unit:</b> one public key is allowed to sign in as root so that the unit can be looked after before it ships; section 10.5 says what that means and how to put a key of your own in its place. <b>The Orchestrator's own settings</b> (its trusted certificates, its logos, its lab title) live in the Orchestrator, under Settings, not on the host. <b>The password on the sticker is a default:</b> change it once the unit is yours (Datacenter → Permissions → Users, or <code>passwd</code> in the Shell).</p>
+
+<h3>10.5 A key of your own for signing in</h3>
+<div class="warn"><b>A prepared unit lets one key that is not yours sign in as root.</b> Whoever prepared the unit holds a key that opens it over SSH with no password, and changing root's password does not change that. It is there so that the unit can be looked after from a distance. If that is wanted, leave it. If the unit is yours to run, add a key of your own (steps 1 to 6) and then decide about the other one (step 7).</div>
+<p>An SSH key is a pair of files. The <b>private</b> file stays on your computer and is never copied anywhere. The <b>public</b> file is one line of text that you give to the unit. The unit then lets in whoever holds the matching private file. Do this on each unit; it takes about five minutes.</p>
+<ol class="steps">
+  <li><b>Make the pair, on your own computer</b> (Terminal on a Mac or on Linux, PowerShell on Windows 10 or 11):
+<pre><code>ssh-keygen -t ed25519 -C "your-name" -f ~/.ssh/zt-unit</code></pre>
+  It asks for a passphrase twice: give one, so that the file alone is not enough to get in. You now have <code>zt-unit</code> (private) and <code>zt-unit.pub</code> (public) in the <code>.ssh</code> folder of your home folder. The text after <code>-C</code> is a label; it is how you will recognise your key on the unit. If it answers "No such file or directory", the folder is not there yet: <code>mkdir ~/.ssh</code>, then again. On Windows, write <code>$env:USERPROFILE\.ssh\zt-unit</code> wherever these steps say <code>~/.ssh/zt-unit</code>.</li>
+  <li><b>Show the public line and copy it:</b>
+<pre><code>cat ~/.ssh/zt-unit.pub</code></pre>
+  It is one long line that starts with <code>ssh-ed25519</code> and ends with your label. Copy all of it. Never copy the file without <code>.pub</code>.</li>
+  <li><b>Open the unit's Shell.</b> In the Proxmox web interface (<code>https://&lt;the unit's address&gt;:8006</code>), sign in as <code>root</code>, click the node in the tree on the left, then <b>Shell</b>. The serial console works as well.</li>
+  <li><b>Add the line to the unit.</b> Type the command below, paste your line between the two single quotes, and press Enter. Mind the two <code>&gt;&gt;</code>: two add a line, one would replace the whole file.
+<pre><code>echo 'ssh-ed25519 AAAA…your line… your-name' &gt;&gt; /root/.ssh/authorized_keys</code></pre></li>
+  <li><b>Check that it is there:</b>
+<pre><code>ssh-keygen -lf /root/.ssh/authorized_keys</code></pre>
+  One line a key, each ending in its label. You should see your label, <code>iotsim-build</code> (the key of whoever prepared the unit) and one that starts with <code>root@</code> (the unit's own; leave it).</li>
+  <li><b>Try it from your computer, with the Shell still open:</b>
+<pre><code>ssh -i ~/.ssh/zt-unit root@&lt;the unit's address&gt;</code></pre>
+  It asks for your key's passphrase, not for root's password, and you are on the unit. If it asks for root's password, the line did not arrive whole: look at step 5 again, and at step 4 for a line broken in two.</li>
+  <li><b>Decide about the other key.</b> To take it off, in the unit's Shell:
+<pre><code>sed -i '/iotsim-build/d' /etc/pve/priv/authorized_keys</code></pre>
+  Step 5 again shows that it is gone. From then on whoever prepared the unit can no longer sign in to it, so do this only once your own key works (step 6), and not at all if they are to keep looking after the unit. Your own key comes off the same way, with your label in place of <code>iotsim-build</code>.</li>
+</ol>
+<p>Root's password still opens the unit, in the web interface and over SSH. A key is a second way in, not a replacement; change the password as well once the unit is yours.</p>
+
+<h3 id="address">10.6 The unit's address: DHCP out of the box, fixed if you like</h3>
+<p>A prepared unit asks the network for its address (DHCP) on its management port, the bridge <code>vmbr0</code>: port 1 on a ZT400 and a ZT600, port 3 (the lowest copper port) on a ZT800. That is on purpose: these units are shipped and plugged in somewhere else, and an address fixed beforehand would be wrong on arrival.</p>
+<p>Once the unit has its place, you are free, and encouraged, to give it a fixed address. Proxmox VE rather expects a host to have one. In the unit's Shell or on the serial console:</p>
+<pre><code>pve-set-address static 192.0.2.10/24 192.0.2.1 192.0.2.2</code></pre>
+<p>The three values are the address with its prefix, the gateway and the DNS server; put in your own. Your browser session ends when the address changes: open <code>https://&lt;the new address&gt;:8006</code>. <code>pve-set-address dhcp</code> goes back, and <code>pve-set-address show</code> says what is set. A DHCP reservation on your router, for the hardware address in the credentials sheet, is the other way to an address that stays.</p>
+<div class="warn"><b>While the unit is on DHCP, do not edit <code>vmbr0</code> under System → Network, not even its comment.</b> The dialog there has boxes for a fixed address and none for DHCP. Pressing OK writes the bridge back from the boxes, so with the address boxes empty it is saved with no address at all, and <b>Apply Configuration</b> then takes the unit off the network. If you pressed OK, click <b>Revert</b>. If it was applied, run <code>pve-set-address dhcp</code> on the serial console. With a fixed address the dialog is safe, and so are the other bridges, which have no address.</div>
+
+<h3 id="find">10.7 Finding the unit on your network</h3>
+<p>On DHCP the unit's address is whatever your network gave it. Four ways to learn it, the easiest first:</p>
+<ol class="steps">
+  <li><b>The serial console</b> shows the address above the login prompt (press Enter to refresh it).</li>
+  <li><b>Your router's list of DHCP clients.</b> Look for the unit's name, which is its model and the last four characters of port 1's hardware address (for example <code>zt400-1a2b</code>), or for a hardware address that starts with <code>00:90:0b</code>. On many networks the name also works as an address: <code>https://zt400-1a2b:8006</code>.</li>
+  <li><b>From a Mac</b> on the same network, in Terminal. The first line sends one ping to every address of the network so that the Mac learns who is there; the second lists the ones whose hardware address is a ZT unit's. Put the first three numbers of your own network in place of <code>192.168.1</code> (your Mac's own address shows them: System Settings, Network).
+<pre><code>for i in $(seq 1 254); do ping -c 1 -t 1 192.168.1.$i &gt;/dev/null 2&gt;&amp;1 &amp; done; wait
+arp -an | grep -i ' 0:90:b:'</code></pre>
+  A line like <code>? (192.168.1.57) at 0:90:b:d1:1a:2b on en0</code> is a unit; the address is in the brackets. A Mac leaves out leading zeros, so <code>00:90:0b</code> reads <code>0:90:b</code>.</li>
+  <li><b>From Windows 10 or 11</b> on the same network, in PowerShell. The same two steps; the first takes about a minute. <code>ipconfig</code> shows your own address and so the first three numbers.
+<pre><code>1..254 | ForEach-Object { ping -n 1 -w 200 "192.168.1.$_" | Out-Null }
+arp -a | Select-String "00-90-0b"</code></pre>
+  A line like <code>192.168.1.57   00-90-0b-d1-1a-2b   dynamic</code> is a unit.</li>
+</ol>
+<p>With several units on the network, the last four characters of the hardware address tell them apart: they are in the unit's name and on its credentials sheet. Then open <code>https://&lt;that address&gt;:8006</code> and sign in as <code>root</code>. These commands only find a unit on the network your computer is on, with port 1 cabled and the unit running.</p>
+
+<p>If a step on your unit differs from this page, trust the unit and the current Proxmox documentation.</p>
+
+</main>
+</body>
+</html>
